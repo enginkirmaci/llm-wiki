@@ -22,7 +22,7 @@ from datetime import date
 # Bootstrap shared utilities
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from tools._utils import (
-    REPO_ROOT, WIKI_DIR, INDEX_FILE, LOG_FILE, SCHEMA_FILE,
+    REPO_ROOT, WIKI_DIR, INDEX_FILE, LOG_FILE, load_schema,
     read_file, write_file, call_llm, append_log,
 )
 
@@ -116,11 +116,18 @@ def query(question: str, save_path: str | None = None):
     if not pages_context:
         pages_context = f"\n\n### wiki/index.md\n{index_content}"
 
-    schema = read_file(SCHEMA_FILE)
+    schema = load_schema()
 
     # Step 4: Synthesize answer
     print(f"  synthesizing answer from {len(relevant_pages)} pages...")
-    prompt = f"""You are querying an LLM Wiki to answer a question. Use the wiki pages below to synthesize a thorough answer. Cite sources using [[PageName]] wikilink syntax.
+    prompt = f"""You are querying an LLM Wiki to answer a question. Use the wiki pages below to synthesize a self-contained, explanatory answer for an on-duty reader.
+
+Answer-quality rules (mandatory):
+- SELF-CONTAINED: move the content the reader needs from the wiki pages INTO the answer — steps, SQL, commands, server/service names, sequences, exceptions, things NOT to do. The reader must be able to execute the resolution without opening any wiki page. Never leave a "see [[X]]" pointer in place of needed content.
+- EXPLANATORY: explain every error and step in plain language — what it means, why it happens, why the fix works. Define jargon on first use.
+- NO LINKS IN THE BODY: do NOT use [[wikilinks]] anywhere in the answer body; avoid wiki-internal jargon (entity, concept, page types).
+- SOURCES AT THE END ONLY: list the source pages only at the very end under a `## Kaynak Sayfalar` heading as a bullet list of [[PageName]] links. That list is the only place links appear.
+- STRUCTURE: what it is (short) -> numbered action steps -> caveats -> Kaynak Sayfalar.
 
 Schema:
 {schema}
@@ -130,9 +137,9 @@ Wiki pages:
 
 Question: {question}
 
-Write a well-structured markdown answer with headers, bullets, and [[wikilink]] citations. At the end, add a ## Sources section listing the pages you drew from.
+Write a well-structured markdown answer following the rules above, then the final `## Kaynak Sayfalar` section listing the pages you drew from.
 """
-    answer = call_llm(prompt, "LLM_MODEL", "claude-3-5-sonnet-latest", max_tokens=4096)
+    answer = call_llm(prompt, "LLM_MODEL", "claude-3-5-sonnet-latest", max_tokens=8000)
     print("\n" + "=" * 60)
     print(answer)
     print("=" * 60)

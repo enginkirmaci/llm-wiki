@@ -3,9 +3,29 @@ name: llm-wiki
 description: Operate the llm-wiki knowledge base in this repository — ingest source documents from raw/ into structured wiki pages, answer questions from the wiki, run structural health checks, run content-quality lint, and build the knowledge graph. Use whenever the user asks to ingest a file, query the wiki, check wiki health or lint, build or report on the graph, or maintain any wiki layer (index, log, overview, sources, entities, concepts, syntheses).
 ---
 
-# LLM Wiki — Operations
+# LLM Wiki — Engine
 
 This skill defines how to operate the knowledge wiki in this repository. Source documents live in `raw/` (immutable — never modify them); you own and maintain the entire `wiki/` layer. No API key or Python scripts are needed for the agent-driven workflows — read, write, and link markdown directly.
+
+## Two-Layer Architecture
+
+This skill is the **generic engine** — it is identical across every wiki built on it. All domain-specific knowledge lives in exactly one file, **`profile.md`** (next to this file). That is the only file you change to run a different domain wiki.
+
+- **SKILL.md** (this file): workflows, page formats, lint/health/graph mechanics. Same for every wiki.
+- **profile.md**: domain identity, identifier extraction, specialized page templates, specialized queries, domain lint checks, domain hard rules.
+
+At every **hook** marked below, read `profile.md` and apply the referenced section:
+
+| Hook | Workflow | Profile section |
+|---|---|---|
+| Domain identifier extraction | Ingest step 8 | §2 |
+| Domain source templates | Ingest, source page format | §4 |
+| Query disambiguation | Query Workflow, intake | §5 |
+| Specialized queries | Query Workflow, specialized | §6 |
+| Domain lint checks | Lint Workflow | §7 |
+| Domain hard rules | Always-on | §8 |
+
+Re-pointing this repository to another domain = rewriting `profile.md` only; `SKILL.md` and `tools/` stay untouched. If `profile.md` is missing or empty, operate as a pure generic wiki (all hooks become no-ops).
 
 ## Triggers
 
@@ -18,7 +38,7 @@ This skill defines how to operate the knowledge wiki in this repository. Source 
 | `build graph` | Graph Workflow |
 | `graph report` | Graph Health Report |
 
-Plain English requests mapping to these operations are equivalent to the triggers.
+Plain English requests mapping to these operations are equivalent to the triggers. Domain-specific trigger phrases (shorthand lookups, domain jargon) are listed in `profile.md` §1 — treat them as equivalent triggers for the workflows they name.
 
 ## Directory Layout
 
@@ -29,7 +49,7 @@ wiki/         # Agent owns this layer entirely
   log.md      # Append-only chronological record
   overview.md # Living synthesis across all sources
   sources/    # One summary page per source document
-  entities/   # People, companies, projects, products
+  entities/   # People, companies, projects, products, identifiers
   concepts/   # Ideas, frameworks, methods, theories
   syntheses/  # Saved query answers
 graph/        # Auto-generated graph data
@@ -62,14 +82,16 @@ Use `[[PageName]]` wikilinks to link to other wiki pages.
 Steps (in order):
 1. Read the source document fully (auto-convert if non-markdown)
 2. Read `wiki/index.md` and `wiki/overview.md` for current wiki context
-3. Write `wiki/sources/<slug>.md` — use the source page format below
-4. Update `wiki/index.md` — add entry under Sources section
-5. Update `wiki/overview.md` — revise synthesis if warranted
-6. Update/create entity pages for key people, companies, projects mentioned
-7. Update/create concept pages for key ideas and frameworks discussed
-8. Flag any contradictions with existing wiki content
-9. Append to `wiki/log.md`: `## [YYYY-MM-DD] ingest | <Title>`
-10. **Post-ingest validation** — check for broken `[[wikilinks]]`, verify all new pages are in `index.md`, print a change summary
+3. **Hook — domain source template:** if the source matches a template in `profile.md` §4, use it; otherwise use the generic Source Page Format below
+4. Write `wiki/sources/<slug>.md` using the selected template
+5. Update `wiki/index.md` — add entry under Sources section
+6. Update `wiki/overview.md` — revise synthesis if warranted
+7. Update/create entity pages for key people, companies, projects mentioned
+8. Update/create concept pages for key ideas and frameworks discussed
+9. **Hook — domain identifiers:** apply `profile.md` §2 — extract domain-specific identifiers (codes, IDs, tags) and ensure entity/concept pages exist for them per that section's rules
+10. Flag any contradictions with existing wiki content
+11. Append to `wiki/log.md`: `## [YYYY-MM-DD] ingest | <Title>`
+12. **Post-ingest validation** — check for broken `[[wikilinks]]`, verify all new pages are in `index.md`, print a change summary
 
 ### Source Page Format
 
@@ -100,54 +122,16 @@ source_file: raw/...
 - Contradicts [[OtherPage]] on: ...
 ```
 
-### Domain-Specific Templates
-
-If the source falls into a specific domain (e.g., personal diary, meeting notes), use a specialized template instead of the default generic one above:
-
-#### Diary / Journal Template
-```markdown
----
-title: "YYYY-MM-DD Diary"
-type: source
-tags: [diary]
-date: YYYY-MM-DD
----
-## Event Summary
-...
-## Key Decisions
-...
-## Energy & Mood
-...
-## Connections
-...
-## Shifts & Contradictions
-...
-```
-
-#### Meeting Notes Template
-```markdown
----
-title: "Meeting Title"
-type: source
-tags: [meeting]
-date: YYYY-MM-DD
----
-## Goal
-...
-## Key Discussions
-...
-## Decisions Made
-...
-## Action Items
-...
-```
+A source may qualify for a domain template (`profile.md` §4) — in that case the domain template replaces this generic one, but `source_file`, `date`, and `[[wikilink]]` conventions still apply.
 
 ## Query Workflow
 
-Steps:
+**Intake — Hook — query disambiguation:** before anything else, match the question against the disambiguation table in `profile.md` §5. If it resolves to a specialized query, run that query's steps from `profile.md` §6 (applying its answer-quality rules and offering to save to `wiki/syntheses/`) instead of the generic steps below.
+
+Generic steps:
 1. Read `wiki/index.md` to identify relevant pages
 2. Read those pages
-3. Synthesize an answer with inline citations as `[[PageName]]` wikilinks
+3. Synthesize a **self-contained** answer (answer-quality rules): the body must be explanatory and carry everything the reader needs inline — do NOT use `[[wikilinks]]` in the body; instead inline the relevant content from the linked pages (steps, commands, criteria) so the reader never has to open them. Define jargon on first use. List source pages only at the very end as a link-list (e.g. `## Kaynak Sayfalar` / `## Source Pages`) — that end list is the only place `[[PageName]]` links appear
 4. Ask the user if they want the answer filed as `wiki/syntheses/<slug>.md`
 
 ## Lint Workflow
@@ -160,6 +144,8 @@ Check for:
 - **Missing entity pages** — entities mentioned in 3+ pages but lacking their own page
 - **Sparse pages** — pages with fewer than 2 outbound `[[wikilinks]]` (link density budget)
 - **Data gaps** — questions the wiki can't answer; suggest new sources
+
+**Hook — domain lint checks:** additionally run the checks in `profile.md` §7 (if any).
 
 Graph-aware checks (require `graph.json` from `build graph`):
 - **Hub stubs** — god nodes (degree > μ+2σ) with thin content (< 500 chars)
@@ -222,6 +208,7 @@ Use `--save` to write the report to `graph/graph-report.md`.
 - Source slugs: `kebab-case` matching source filename
 - Entity pages: `TitleCase.md` (e.g. `OpenAI.md`, `SamAltman.md`)
 - Concept pages: `TitleCase.md` (e.g. `ReinforcementLearning.md`, `RAG.md`)
+- Domain identifier pages (e.g. code-ID-named entities or concepts): naming rules come from `profile.md` §2–§3 and always use the exact identifier as the filename/wikilink target
 
 ## Index Format
 
@@ -266,4 +253,6 @@ Phase 3 proposes automatic `[[wikilink]]` insertion based on graph analysis. The
 | HG-WA-01 | Graph layer MUST NOT auto-create pages from broken links — report only | LLM ingest produces hallucinated wikilinks; auto-creating amplifies noise |
 | HG-WA-02 | New commands/workflows MUST NOT duplicate existing coverage | Prevents user confusion; merge into existing workflows instead |
 
-> This skill file is also injected verbatim into the LLM prompts of `tools/ingest.py` and `tools/query.py` (via `SCHEMA_FILE` in `tools/_utils.py`) — keep it valid when edited from either side.
+Domain hard rules (defined in `profile.md` §8) bind with the same force as the rules above.
+
+> This skill file is also injected verbatim into the LLM prompts of `tools/ingest.py` and `tools/query.py` — together with `profile.md`, via `load_schema()` in `tools/_utils.py`. Keep both valid when edited from either side.

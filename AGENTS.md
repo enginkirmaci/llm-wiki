@@ -18,7 +18,12 @@ ALL operational workflows — ingest, query, health, lint, graph — live in the
 
 Quick pre-flight: `python tools/health.py` is deterministic, zero-LLM, and safe to run every session.
 
-The skill file is the single source of truth for page formats, templates, naming conventions, and workflow steps. `tools/ingest.py` and `tools/query.py` inject the same file into their LLM prompts via `SCHEMA_FILE` in `tools/_utils.py` — if you move or rename it, update that constant.
+The skill has two layers:
+
+- **`SKILL.md`** — the generic engine: page formats, workflows, naming conventions. Identical across every wiki built on this skill; do not put domain knowledge here.
+- **`profile.md`** — the domain layer: domain identity, identifier extraction rules, specialized page/query templates, domain lint checks and hard rules. **The single file that defines what this wiki is about.** To run this wiki for a different domain, rewrite `profile.md` only — `SKILL.md` and `tools/` stay as they are.
+
+`tools/ingest.py` and `tools/query.py` inject both files into their LLM prompts via `load_schema()` in `tools/_utils.py` — if you move or rename either, update those constants.
 
 ## Hard Rules
 

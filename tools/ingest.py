@@ -36,7 +36,7 @@ from datetime import date
 # Bootstrap shared utilities
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from tools._utils import (
-    REPO_ROOT, WIKI_DIR, INDEX_FILE, OVERVIEW_FILE, LOG_FILE, SCHEMA_FILE,
+    REPO_ROOT, WIKI_DIR, INDEX_FILE, OVERVIEW_FILE, LOG_FILE, load_schema,
     read_file, write_file, call_llm, sha256, extract_wikilinks, all_wiki_pages, append_log,
 )
 
@@ -202,7 +202,7 @@ def ingest(source_path: str, auto_convert: bool = True):
     print(f"\nIngesting: {source.name}  (hash: {source_hash})")
 
     wiki_context = build_wiki_context()
-    schema = read_file(SCHEMA_FILE)
+    schema = load_schema()
 
     prompt = f"""You are maintaining an LLM Wiki. Process this source document and integrate its knowledge into the wiki.
 

@@ -22,7 +22,10 @@ INDEX_FILE = WIKI_DIR / "index.md"
 LOG_FILE = WIKI_DIR / "log.md"
 OVERVIEW_FILE = WIKI_DIR / "overview.md"
 GRAPH_DIR = REPO_ROOT / "graph"
-SCHEMA_FILE = REPO_ROOT / ".opencode" / "skills" / "llm-wiki" / "SKILL.md"
+SKILL_FILE = REPO_ROOT / ".opencode" / "skills" / "llm-wiki" / "SKILL.md"
+PROFILE_FILE = REPO_ROOT / ".opencode" / "skills" / "llm-wiki" / "profile.md"
+# Kept for backwards compatibility: the schema now comprises engine + domain profile.
+SCHEMA_FILE = SKILL_FILE
 
 # Default metadata files to exclude from wiki page listings.
 _META_EXCLUDE = {"index.md", "log.md", "lint-report.md"}
@@ -33,6 +36,19 @@ _META_EXCLUDE = {"index.md", "log.md", "lint-report.md"}
 def read_file(path: Path) -> str:
     """Read file contents as UTF-8. Returns empty string if file doesn't exist."""
     return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+def load_schema() -> str:
+    """Return the full schema for LLM prompts: generic SKILL.md + domain profile.md.
+
+    The profile is optional — when absent the prompt carries only the generic
+    engine rules and hooks degrade to no-ops.
+    """
+    schema = read_file(SKILL_FILE)
+    profile = read_file(PROFILE_FILE)
+    if profile:
+        schema += "\n\n# Domain Profile (hook targets)\n\n" + profile
+    return schema
 
 
 def write_file(path: Path, content: str):
