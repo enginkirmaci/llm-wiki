@@ -247,26 +247,34 @@ geçerlidir; syntheses'e kaydedilen cevaplar da aynı biçimi taşır:
 ### Job Lookup (`query job: <JOB-id>`)
 
 > Hız hedefi: job sorgusu **tek `search.py` çağrısı + sentezle** 1 dakikanın
-> altında dönmeli. Identifier taraması hit satırlarının **içeriğini** ve
-> dedicated page (entity) içeriğini çıktıda taşır; ek sayfa okumaları
-> istisnadır.
+> altında dönmeli. Identifier taraması hit satırlarının **içeriğini**,
+> dedicated page (entity) ve kayıtlı synthesis sayfalarının içeriğini
+> çıktıda taşır; ek sayfa okumaları istisnadır.
 
 1. `python tools/search.py "<JOB-id>"` çalıştır — identifier taraması tüm
    wiki+raw'da dosya:satır isabetlerini satır içerikleriyle verir, eşleşen
-   entity sayfası varsa içeriği de çıktıdadır; BM25 pasajları bağlamı sıralar
-2. Çıktı çoğunlukla tek başına yeter: hit satırları (bu domainde tek satır =
-   tek kayıt: tarih, sorun, sebep/müdahale) + entity sayfası içeriği cevap
-   malzemesini taşır. Yalnızca içerik yetersiz kalırsa (uzun bölüm, geniş
-   bağlam) ilgili slice'ı oku; gerektiğinde `--context N` ile genişlet
-3. Sentezle: job ne yapar (appl sayfasından — yoksa kayıtlardan), her kayıtlı
+   entity sayfası varsa içeriği de çıktıdadır; job'ı kapsayan kayıtlı bir
+   synthesis (`wiki/syntheses/<job>-*.md`) varsa onun içeriği de aynı
+   çıktıda inline gelir; BM25 pasajları bağlamı sıralar
+2. **Kayıtlı synthesis varsa cevabı onun üzerine kur, yeniden üretme:**
+   synthesis'ın olay tablosu, Çözüm Adımları ve Dikkat Edilecekleri cevabın
+   iskeletidir. Yalnızca hit satırlarında synthesis'ın `last_updated`
+   tarihinden daha yeni kayıt varsa onları tabloya/adımlara ekle ve
+   "sentez sonrası gelişme" notu düş. Synthesis yoksa hit satırlarından
+   derle (bu domainde tek satır = tek kayıt: tarih, sorun, sebep/müdahale)
+3. Çıktı çoğunlukla tek başına yeter: hit satırları + entity sayfası içeriği
+   cevap malzemesini taşır. Yalnızca içerik yetersiz kalırsa (uzun bölüm,
+   geniş bağlam) ilgili slice'ı oku; gerektiğinde `--context N` ile genişlet
+4. Sentezle: job ne yapar (appl sayfasından — yoksa kayıtlardan), her kayıtlı
    hata + tarih, tekrar eden örüntüler, uygulanan çözümler, kim çözdü
    (logluysa)
-4. **Çözüm Adımları** üret (aşağıdaki yenilik kuralına göre) ve cevaba ekle;
+5. **Çözüm Adımları** üret (aşağıdaki yenilik kuralına göre) ve cevaba ekle;
    adımların dayandığı sayfaların içeriği cevaba taşınır (cevap kalitesi
-   kuralları)
-5. Kaynak sayfaları cevabın sonundaki `## Kaynak Sayfalar` listesinde
+   kuralları). Kayıtlı synthesis'ın adımları güncelse aynen kullanılır
+6. Kaynak sayfaları cevabın sonundaki `## Kaynak Sayfalar` listesinde
    `[[PageName]]` ile topla — gövdeye link yazma
-6. Kullanıcıya `wiki/syntheses/` altına kaydetmek isteyip istemediğini sor
+7. Kullanıcıya `wiki/syntheses/` altına kaydetmek isteyip istemediğini sor;
+   cevap mevcut bir synthesis'tan geldiyse güncelleme olarak da kaydedilebilir
 
 **Yenilik kuralı (Çözüm Adımları derleme sırası):**
 
@@ -283,11 +291,13 @@ geçerlidir; syntheses'e kaydedilen cevaplar da aynı biçimi taşır:
 
 1. `python tools/search.py "<APPL> [<adim>]"` çalıştır — identifier taraması
    hem tek başına (`CLRLMT`) hem önek biçimlerini (`CLRLMT-4607`,
-   `CLRLMT 4607`) tek çağrıda bulur; eşleşen appl concept sayfasının içeriği
-   de çıktıdadır; BM25 pasajları bağlamı sıralar
+   `CLRLMT 4607`) tek çağrıda bulur; eşleşen appl concept sayfasının ve bu
+   appl'i kapsayan kayıtlı synthesis'ların içeriği de çıktıdadır; BM25
+   pasajları bağlamı sıralar
 2. Hit satırları (dosya başına ilk 20 isabet, içerikli) genelde yeterli;
    appl'i referans veren kalan kaynak ve job entity sayfalarını yalnız sentez
-   için eksik kaldığında oku (`wiki/index.md` sayfa listesi için)
+   için eksik kaldığında oku (`wiki/index.md` sayfa listesi için). Kayıtlı
+   synthesis eşleştiyse cevabı onun üzerine kur (Job Lookup adım 2)
 3. Sentezle: appl akışı ne yapar, altındaki tüm job'lar, ortak hata
    örüntüleri, tipik çözüm yaklaşımları, sıklık analizi
 4. **Çözüm Adımları** üret: ortak çözümü Job Lookup'taki yenilik kuralına

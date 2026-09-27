@@ -16,8 +16,10 @@ both layers, with the matched lines' CONTENT printed so a lookup can
 usually be answered from the search output alone; use --context N to widen
 each hit with N surrounding lines (merged ranges). When an identifier
 matches a dedicated wiki page (a page whose stem equals the identifier),
-that page's content is printed inline as well. Without a profile (or
-identifiers block) the search is pure BM25.
+that page's content is printed inline as well — and so is the content of
+saved synthesis pages whose filename mentions the identifier, so a
+previously answered question is served in the same single call. Without a
+profile (or identifiers block) the search is pure BM25.
 
 The index is cached at .search_index.json and silently rebuilds whenever
 any indexed file's hash changes (single hash standard: sha256, 16 chars).
@@ -58,6 +60,7 @@ MAX_IDENTIFIERS = 5
 MAX_LINES_PER_FILE = 20
 MAX_CONTEXT_LINES = 80   # cap on printed content lines per file
 MAX_PAGE_LINES = 80      # cap on dedicated-page content printed inline
+MAX_SYNTH_PAGES = 2      # cap on synthesis pages inlined per identifier
 LINE_PRINT_MAX = 240     # per-line truncation when printing hit content
 
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
@@ -305,8 +308,21 @@ def merge_ranges(lines: list[int], context: int) -> list[list[int]]:
     return merged
 
 
-def identifier_hits(query: str, docs, page_stems: dict, specs: list[dict],
-                    context: int = 0) -> list[dict]:
+def _inline_page(rel: str, docs_by_rel: dict) -> dict | None:
+    """Page content block for inline printing (capped), or None if unreadable."""
+    text = docs_by_rel.get(rel)
+    if text is None:
+        return None
+    plines = text.splitlines()
+    return {
+        "path": rel,
+        "lines": [l[:LINE_PRINT_MAX] for l in plines[:MAX_PAGE_LINES]],
+        "truncated": len(plines) > MAX_PAGE_LINES,
+    }
+
+
+def identifier_hits(query: str, docs, page_stems: dict, synth_rels: list[str],
+                    specs: list[dict], context: int = 0) -> list[dict]:
     docs_by_rel = {rel: text for rel, _layer, text in docs}
     results = []
     for ident in extract_identifiers(query, specs):
@@ -331,18 +347,24 @@ def identifier_hits(query: str, docs, page_stems: dict, specs: list[dict],
             files.append({"path": rel, "ranges": ranges})
             blocks_by_rel[rel] = blocks
         page_rel = page_stems.get(ident)
-        page_content = None
-        if page_rel and page_rel in docs_by_rel:
-            plines = docs_by_rel[page_rel].splitlines()
-            page_content = {
-                "path": page_rel,
-                "lines": [l[:LINE_PRINT_MAX] for l in plines[:MAX_PAGE_LINES]],
-                "truncated": len(plines) > MAX_PAGE_LINES,
-            }
+        page_content = _inline_page(page_rel, docs_by_rel) if page_rel else None
+        # saved syntheses whose filename mentions the identifier (e.g.
+        # job02803-hata-analizi.md for JOB02803) — inline their full answer
+        syntheses = []
+        needle = ident.lower()
+        for rel in synth_rels:
+            stem = rel.rsplit("/", 1)[-1].removesuffix(".md").lower()
+            if needle in stem and rel != page_rel:
+                block = _inline_page(rel, docs_by_rel)
+                if block:
+                    syntheses.append(block)
+                if len(syntheses) >= MAX_SYNTH_PAGES:
+                    break
         results.append({
             "id": ident,
             "page": page_rel,
             "page_content": page_content,
+            "syntheses": syntheses,
             "files": files,
             "blocks": blocks_by_rel,
         })
@@ -384,6 +406,11 @@ def print_text(index: dict, ranked, idents, rebuilt: bool, query: str):
                 print(f"  ~ {pc['path']}{note}:")
                 for line in pc["lines"]:
                     print(f"    {line}")
+            for sp in r["syntheses"]:
+                note = " (truncated)" if sp["truncated"] else ""
+                print(f"  ~ {sp['path']} (saved synthesis){note}:")
+                for line in sp["lines"]:
+                    print(f"    {line}")
             for f in r["files"]:
                 if not f["ranges"]:
                     continue
@@ -419,6 +446,7 @@ def print_json(index: dict, ranked, idents, rebuilt: bool, query: str):
                 "id": r["id"],
                 "page": r["page"],
                 "page_content": r["page_content"],
+                "syntheses": r["syntheses"],
                 "files": [
                     {**f, "blocks": r["blocks"].get(f["path"], [])}
                     for f in r["files"]
@@ -457,13 +485,16 @@ def main() -> int:
 
     index, rebuilt, docs = load_or_build(files, force=args.rebuild)
     ranked = bm25_rank(index, query, args.top, args.layer)
-    page_stems = {p.stem: p.relative_to(REPO_ROOT).as_posix()
-                  for p in all_wiki_pages(extra_exclude={"health-report.md"})}
+    wiki_pages = all_wiki_pages(extra_exclude={"health-report.md"})
+    page_stems = {p.stem: p.relative_to(REPO_ROOT).as_posix() for p in wiki_pages}
+    synth_rels = [p.relative_to(REPO_ROOT).as_posix() for p in wiki_pages
+                  if p.parent.name == "syntheses"]
     specs = load_identifier_specs()
     idents = []
     if extract_identifiers(query, specs):
         # docs come from load_or_build — files are read once per query
-        idents = identifier_hits(query, docs, page_stems, specs, args.context)
+        idents = identifier_hits(query, docs, page_stems, synth_rels, specs,
+                                 args.context)
 
     if args.json:
         print_json(index, ranked, idents, rebuilt, query)
