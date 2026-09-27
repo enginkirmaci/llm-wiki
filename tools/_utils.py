@@ -22,8 +22,6 @@ RAW_DIR = REPO_ROOT / "raw"
 INDEX_FILE = WIKI_DIR / "index.md"
 LOG_FILE = WIKI_DIR / "log.md"
 OVERVIEW_FILE = WIKI_DIR / "overview.md"
-SKILL_FILE = REPO_ROOT / ".opencode" / "skills" / "llm-wiki" / "SKILL.md"
-PROFILE_FILE = REPO_ROOT / ".opencode" / "skills" / "llm-wiki" / "profile.md"
 
 # Default metadata files to exclude from wiki page listings.
 _META_EXCLUDE = {"index.md", "log.md", "lint-report.md"}

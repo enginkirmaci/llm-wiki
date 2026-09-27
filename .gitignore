@@ -7,3 +7,4 @@ raw/
 wiki/
 uv.lock
 .refresh_cache.json
+.search_index.json

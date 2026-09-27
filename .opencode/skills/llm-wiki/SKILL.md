@@ -5,7 +5,7 @@ description: Operate the llm-wiki knowledge base in this repository — ingest s
 
 # LLM Wiki — Engine
 
-This skill defines how to operate the knowledge wiki in this repository. Source documents live in `raw/` (immutable — never modify them); you own and maintain the entire `wiki/` layer. No API key or Python scripts are needed for the agent-driven workflows — read, write, and link markdown directly.
+This skill defines how to operate the knowledge wiki in this repository. Source documents live in `raw/` (immutable — never modify them); you own and maintain the entire `wiki/` layer. No API key or LLM calls are needed for the agent-driven workflows — you read, write, and link markdown directly, assisted by deterministic helpers under `tools/`.
 
 ## Two-Layer Architecture
 
@@ -52,6 +52,7 @@ wiki/         # Agent owns this layer entirely
   syntheses/  # Saved query answers
 tools/        # Standalone Python scripts
   health.py   # Structural checks (deterministic, no LLM calls)
+  search.py   # BM25 passage search over wiki/ + raw/ (file:line provenance, auto-rebuilding index; identifier fast-path patterns come from profile.md §2)
   lint.py     # Structural quality checks (semantic analysis is agent work)
 ```
 
@@ -125,10 +126,12 @@ A source may qualify for a domain template (`profile.md` §4) — in that case t
 **Intake — Hook — query disambiguation:** before anything else, match the question against the disambiguation table in `profile.md` §5. If it resolves to a specialized query, run that query's steps from `profile.md` §6 (applying its answer-quality rules and offering to save to `wiki/syntheses/`) instead of the generic steps below.
 
 Generic steps:
-1. Read `wiki/index.md` to identify relevant pages
-2. Read those pages
+1. Run `python tools/search.py "<question keywords>"` — BM25 over `wiki/` + `raw/` returns ranked passages with `path:start-end` line provenance (the index auto-rebuilds when files change)
+2. Identifier fast-path: queries containing the domain's identifiers (patterns defined ONLY in `profile.md` §2 — this engine has none) get exact line hits whose **content** is printed inline, and an identifier matching a dedicated page (a page whose stem equals the identifier, e.g. an entity page named after it) prints that page's content too — answer from the search output alone whenever it already carries everything needed; open listed slices only when the snippets are insufficient (long sections, wide context — `--context N` widens identifier hits). Without a profile the search is pure BM25. Consult `wiki/index.md` only if you need catalog orientation
 3. Synthesize a **self-contained** answer (answer-quality rules): the body must be explanatory and carry everything the reader needs inline — do NOT use `[[wikilinks]]` in the body; instead inline the relevant content from the linked pages (steps, commands, criteria) so the reader never has to open them. Define jargon on first use. List source pages only at the very end as a link-list (e.g. `## Kaynak Sayfalar` / `## Source Pages`) — that end list is the only place `[[PageName]]` links appear
 4. Ask the user if they want the answer filed as `wiki/syntheses/<slug>.md`
+
+> If the search returns nothing relevant, fall back to the browse flow: read `wiki/index.md`, pick pages from it, and read those pages.
 
 ## Lint Workflow
 
@@ -209,22 +212,13 @@ Output a health report. Use `--save` to write to `wiki/health-report.md`.
 
 Operations: `ingest`, `query`, `health`, `lint`
 
-## Design Constraints (Auto-Linking — Open)
+## Hard Rules
 
-Phase 3 proposes automatic `[[wikilink]]` insertion based on graph analysis. The following hard rules apply:
-
-### Promotion Gate: `draft → stable`
-- Auto-linked edges start as `DRAFT` (visible in graph, not written to page body)
-- A dedicated `promote` pass validates source grounding + consistency
-- Only edges that pass get materialized as `[[wikilinks]]` in the page
-- **Link density budget**: a page must have ≥2 outbound wikilinks before promotion
-
-### Hard Rules
 | ID | Rule | Rationale |
 |---|---|---|
 | HG-WA-01 | Broken `[[wikilinks]]` MUST NOT be auto-resolved by creating pages — report only | LLM ingest produces hallucinated wikilinks; auto-creating amplifies noise |
 | HG-WA-02 | New commands/workflows MUST NOT duplicate existing coverage | Prevents user confusion; merge into existing workflows instead |
 
-Domain hard rules (defined in `profile.md` §8) bind with the same force as the rules above.
+Link density (fewer than 2 outbound wikilinks on a page) is enforced by `tools/lint.py`. Domain hard rules (defined in `profile.md` §8) bind with the same force as the rules above.
 
-> The Python tools are deterministic helpers (conversion, validation, structural checks) — every knowledge step in the workflows above is performed by you, the agent.
+> The Python tools are deterministic helpers (conversion, validation, structural checks, search) — every knowledge step in the workflows above is performed by you, the agent.

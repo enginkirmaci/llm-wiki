@@ -51,8 +51,28 @@ Her JOB ID ve appl code için bir sayfa var olduğundan emin ol (§3):
 - Her appl code için concept sayfası zorunlu (o appl altındaki job'ları ve
   hata örüntülerini toplar).
 
-Tersine dönüş: `<appl> <adim>` (örn. `CLRLMT 4607`) → JOB ID'sini ara
-(`wiki/entities/JOB*.md` + kaynak sayfalarında 4607 araması).
+**Makine-okur tanımlayıcı desenleri** — `tools/search.py` identifier
+fast-path'i yalnızca bu bloğu okur; tanımlayıcı tanımlarının tek yeri
+burasıdır (araç kodunda domain tanımı yoktur). Domain değişirse sadece bu
+blok güncellenir. Biçim: her `- pattern:` sorgudan exact-scan adayı çıkarır;
+`join` varsa eşleşmenin capture group'larından (`{1}`, `{2}` = 1. ve 2.
+group) literal tarama dizgileri türetilir; `exclude` tam eşleşen adayları
+eler. Blok yoksa arama saf BM25'e düşer.
+
+```yaml
+identifiers:
+  - pattern: '\bJOB\d{5}\b'
+  - pattern: '\b([A-Z]{3,10})[- ](\d{3,5})\b'
+    join: ['{1}-{2}', '{1} {2}']
+  - pattern: '\b\d{3,5}\b'
+    exclude: '(?:19|20)\d{2}'
+  - pattern: '\b[A-Z]{3,10}\b'
+    exclude: '^JOB$'
+```
+
+Tersine dönüş: `<appl> <adim>` (örn. `CLRLMT 4607`) → `python tools/search.py
+"<appl> <adim>"` identifier fast-path'i birleşik `APPL-adim` taramasıyla JOB
+ID'sini ve adım numarasını tek çağrıda, satır içerikleriyle bulur.
 
 ## 3. Özel Sayfa Şablonları
 
@@ -192,7 +212,9 @@ Format ile ingest edilir; JOB/appl çıkarımı (§2) her iki şablonda da yapı
 | Free text | General query | "visa hataları" | Jenerik Query Workflow |
 
 > Bir sorgu birden çok appl koduna eşleşıyorsa kullanıcıya sor. Adım numarası
-> appl'siz geliyorsa hem `wiki/entities/JOB*.md` hem kaynak sayfalarında ara.
+> appl'siz geliyorsa `python tools/search.py "<adim>"` çıplak numarayı
+> (yıl biçimi hariç) exact satır taramasıyla, satır içerikleriyle arar;
+> BM25 pasajları bağlamı sıralar.
 >
 > Job Lookup ve Appl Lookup'a giren her sorgunun cevabı bir **Çözüm Adımları**
 > bölümü içerir (§6'daki yenilik kuralına göre derlenir).
@@ -224,17 +246,27 @@ geçerlidir; syntheses'e kaydedilen cevaplar da aynı biçimi taşır:
 
 ### Job Lookup (`query job: <JOB-id>`)
 
-1. Grep ile tüm wiki sayfalarında job ID'yi ara
-2. `wiki/entities/<JOBID>.md` varsa oku
-3. Job ID'yi anan her kaynak sayfasını oku
-4. Sentezle: job ne yapar (appl sayfasından), her kayıtlı hata + tarih,
-   tekrar eden örüntüler, uygulanan çözümler, kim çözdü (logluysa)
-5. **Çözüm Adımları** üret (aşağıdaki yenilik kuralına göre) ve cevaba ekle;
+> Hız hedefi: job sorgusu **tek `search.py` çağrısı + sentezle** 1 dakikanın
+> altında dönmeli. Identifier taraması hit satırlarının **içeriğini** ve
+> dedicated page (entity) içeriğini çıktıda taşır; ek sayfa okumaları
+> istisnadır.
+
+1. `python tools/search.py "<JOB-id>"` çalıştır — identifier taraması tüm
+   wiki+raw'da dosya:satır isabetlerini satır içerikleriyle verir, eşleşen
+   entity sayfası varsa içeriği de çıktıdadır; BM25 pasajları bağlamı sıralar
+2. Çıktı çoğunlukla tek başına yeter: hit satırları (bu domainde tek satır =
+   tek kayıt: tarih, sorun, sebep/müdahale) + entity sayfası içeriği cevap
+   malzemesini taşır. Yalnızca içerik yetersiz kalırsa (uzun bölüm, geniş
+   bağlam) ilgili slice'ı oku; gerektiğinde `--context N` ile genişlet
+3. Sentezle: job ne yapar (appl sayfasından — yoksa kayıtlardan), her kayıtlı
+   hata + tarih, tekrar eden örüntüler, uygulanan çözümler, kim çözdü
+   (logluysa)
+4. **Çözüm Adımları** üret (aşağıdaki yenilik kuralına göre) ve cevaba ekle;
    adımların dayandığı sayfaların içeriği cevaba taşınır (cevap kalitesi
    kuralları)
-6. Kaynak sayfaları cevabın sonundaki `## Kaynak Sayfalar` listesinde
+5. Kaynak sayfaları cevabın sonundaki `## Kaynak Sayfalar` listesinde
    `[[PageName]]` ile topla — gövdeye link yazma
-7. Kullanıcıya `wiki/syntheses/` altına kaydetmek isteyip istemediğini sor
+6. Kullanıcıya `wiki/syntheses/` altına kaydetmek isteyip istemediğini sor
 
 **Yenilik kuralı (Çözüm Adımları derleme sırası):**
 
@@ -249,16 +281,19 @@ geçerlidir; syntheses'e kaydedilen cevaplar da aynı biçimi taşır:
 
 ### Appl Lookup (`query appl: <APPL-code>`)
 
-1. `wiki/concepts/<APPLCODE>.md` varsa oku
-2. Grep ile appl kodunu tüm wiki'de ara — hem tek başına (`CLRLMT`) hem
-   önek biçimleri (`CLRLMT-4607`, `CLRLMT 4607`)
-3. Appl'i referans veren tüm kaynak ve job entity sayfalarını oku
-4. Sentezle: appl akışı ne yapar, altındaki tüm job'lar, ortak hata
+1. `python tools/search.py "<APPL> [<adim>]"` çalıştır — identifier taraması
+   hem tek başına (`CLRLMT`) hem önek biçimlerini (`CLRLMT-4607`,
+   `CLRLMT 4607`) tek çağrıda bulur; eşleşen appl concept sayfasının içeriği
+   de çıktıdadır; BM25 pasajları bağlamı sıralar
+2. Hit satırları (dosya başına ilk 20 isabet, içerikli) genelde yeterli;
+   appl'i referans veren kalan kaynak ve job entity sayfalarını yalnız sentez
+   için eksik kaldığında oku (`wiki/index.md` sayfa listesi için)
+3. Sentezle: appl akışı ne yapar, altındaki tüm job'lar, ortak hata
    örüntüleri, tipik çözüm yaklaşımları, sıklık analizi
-5. **Çözüm Adımları** üret: ortak çözümü Job Lookup'taki yenilik kuralına
+4. **Çözüm Adımları** üret: ortak çözümü Job Lookup'taki yenilik kuralına
    göre (en son dönem kayıtları öncelikli) derle; dayanak sayfaların
    içeriği cevaba taşınır (cevap kalitesi kuralları)
-6. Kaynak sayfaları cevabın sonundaki `## Kaynak Sayfalar` listesinde
+5. Kaynak sayfaları cevabın sonundaki `## Kaynak Sayfalar` listesinde
    `[[PageName]]` ile topla — gövdeye link yazma; syntheses kayıt sorusunu sor
 
 ## 7. Domain Lint Kontrolleri

@@ -51,7 +51,16 @@ def find_orphans(pages: list[Path]) -> list[Path]:
             resolved = page_name_to_path(link)
             for r in resolved:
                 inbound[r] += 1
-    return [p for p in pages if inbound[p] == 0 and p != WIKI_DIR / "overview.md"]
+    # overview.md and syntheses/ are entry-point pages discovered via index.md
+    # (which is excluded from the link graph), so they cannot have inbound
+    # content links by design.
+    entry_points = (WIKI_DIR / "syntheses",)
+    return [
+        p for p in pages
+        if inbound[p] == 0
+        and p != WIKI_DIR / "overview.md"
+        and p.parent not in entry_points
+    ]
 
 
 def find_broken_links(pages: list[Path]) -> list[tuple[Path, str]]:

@@ -8,7 +8,7 @@ Agent-maintained knowledge wiki: drop source documents into `raw/`, tell the age
 raw/          # Immutable source documents — never modify these
 wiki/         # Agent-owned knowledge layer (index, log, overview,
               #   sources/, entities/, concepts/, syntheses/)
-tools/        # Deterministic Python utilities (health, lint, ingest, refresh)
+tools/        # Deterministic Python utilities (health, lint, search, ingest, refresh)
 .opencode/skills/llm-wiki/   # The skill: SKILL.md (engine) + profile.md (domain)
 ```
 
@@ -44,6 +44,8 @@ query: MSCINCOM hataları
 health                                # structural check, zero LLM calls
 lint                                  # content quality: orphans, contradictions, gaps
 ```
+
+Queries run over a BM25 passage index (`tools/search.py`) that returns file:line provenance across `wiki/` and `raw/` — the agent reads only the relevant slices instead of whole pages.
 
 ## Browse in Obsidian
 
