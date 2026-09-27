@@ -2,15 +2,16 @@
 Shared utilities for LLM Wiki tools.
 
 Centralizes functions that were previously copy-pasted across tool files:
-read_file, write_file, call_llm, sha256, extract_wikilinks, all_wiki_pages, append_log.
+read_file, write_file, sha256, extract_wikilinks, all_wiki_pages, append_log.
+
+Tools are deterministic helpers — every LLM/knowledge step is performed by
+the agent per SKILL.md.
 """
 
 from __future__ import annotations
 
 import hashlib
-import os
 import re
-import sys
 from pathlib import Path
 
 # ── Paths ──────────────────────────────────────────────────────────────
@@ -21,11 +22,8 @@ RAW_DIR = REPO_ROOT / "raw"
 INDEX_FILE = WIKI_DIR / "index.md"
 LOG_FILE = WIKI_DIR / "log.md"
 OVERVIEW_FILE = WIKI_DIR / "overview.md"
-GRAPH_DIR = REPO_ROOT / "graph"
 SKILL_FILE = REPO_ROOT / ".opencode" / "skills" / "llm-wiki" / "SKILL.md"
 PROFILE_FILE = REPO_ROOT / ".opencode" / "skills" / "llm-wiki" / "profile.md"
-# Kept for backwards compatibility: the schema now comprises engine + domain profile.
-SCHEMA_FILE = SKILL_FILE
 
 # Default metadata files to exclude from wiki page listings.
 _META_EXCLUDE = {"index.md", "log.md", "lint-report.md"}
@@ -38,59 +36,11 @@ def read_file(path: Path) -> str:
     return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
-def load_schema() -> str:
-    """Return the full schema for LLM prompts: generic SKILL.md + domain profile.md.
-
-    The profile is optional — when absent the prompt carries only the generic
-    engine rules and hooks degrade to no-ops.
-    """
-    schema = read_file(SKILL_FILE)
-    profile = read_file(PROFILE_FILE)
-    if profile:
-        schema += "\n\n# Domain Profile (hook targets)\n\n" + profile
-    return schema
-
-
 def write_file(path: Path, content: str):
     """Write UTF-8 content to file, creating parent directories as needed."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
     print(f"  wrote: {path.relative_to(REPO_ROOT)}")
-
-
-# ── LLM ────────────────────────────────────────────────────────────────
-
-def call_llm(
-    prompt: str,
-    model_env: str = "LLM_MODEL",
-    default_model: str = "claude-3-5-sonnet-latest",
-    max_tokens: int = 4096,
-) -> str:
-    """Call an LLM via litellm.
-
-    Args:
-        prompt: The user prompt.
-        model_env: Environment variable name for model selection.
-        default_model: Fallback model if env var is unset.
-        max_tokens: Maximum response tokens.  0 or None to omit the limit.
-    """
-    try:
-        from litellm import completion
-    except ImportError:
-        print("Error: litellm not installed. Run: pip install litellm")
-        sys.exit(1)
-
-    model = os.getenv(model_env, default_model)
-
-    kwargs: dict = {
-        "model": model,
-        "messages": [{"role": "user", "content": prompt}],
-    }
-    if max_tokens:
-        kwargs["max_tokens"] = max_tokens
-
-    response = completion(**kwargs)
-    return response.choices[0].message.content
 
 
 # ── Hashing ────────────────────────────────────────────────────────────
@@ -111,7 +61,7 @@ def extract_wikilinks(content: str, unique: bool = False) -> list[str]:
     """Extract all [[WikiLink]] targets from page content.
 
     Args:
-        unique: Deduplicate results (used by build_graph.py).
+        unique: Deduplicate results.
     """
     links = re.findall(r"\[\[([^\]]+)\]\]", content)
     return list(set(links)) if unique else links
@@ -131,7 +81,7 @@ def append_log(entry: str):
     """Prepend a log entry to wiki/log.md (newest-first).
 
     Creates the file with a standard header if it doesn't exist.
-    Preserves the prepend semantics used by ingest.py, query.py, and lint.py.
+    Preserves the prepend semantics used by ingest.py and lint.py.
     """
     entry_text = entry.strip()
 

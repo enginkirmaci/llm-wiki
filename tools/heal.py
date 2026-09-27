@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """
-Graph Self-Healing Tool
+Missing Entity Page Helper
 
-Automatically retrieves "Missing Entity Pages" from the wiki and generates
-comprehensive definition pages for them using the LLM.
-It resolves broken entity links by scanning existing contexts where the entity is referenced.
+Detects entities referenced by 3+ wiki pages that lack their own page,
+and reports each one with the pages mentioning it.
+
+The agent writes the entity pages themselves (entity page format: SKILL.md),
+optionally delegating each page to a subagent. Re-run lint afterwards to
+confirm the gaps are closed.
 
 Usage:
     python tools/heal.py
@@ -16,18 +19,17 @@ from pathlib import Path
 
 # Bootstrap shared utilities
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from tools._utils import REPO_ROOT, WIKI_DIR, call_llm, all_wiki_pages
+from tools._utils import REPO_ROOT, WIKI_DIR, all_wiki_pages
 from tools.lint import find_missing_entities
 
 ENTITIES_DIR = WIKI_DIR / "entities"
-
 
 
 def sanitize_filename(name: str) -> str:
     """Strip characters that are unsafe in filenames.
 
     Removes path separators, null bytes, and leading dots to prevent
-    directory traversal when using LLM-derived entity names as filenames.
+    directory traversal when deriving filenames from wiki link names.
     """
     original = name
     name = re.sub(r"[/\\:\0]", "", name)
@@ -48,55 +50,28 @@ def search_sources(entity: str, pages: list[Path]) -> list[Path]:
                 sources.append(p)
     return sources[:15]
 
+
 def heal_missing_entities():
     pages = all_wiki_pages()
     missing_entities = find_missing_entities(pages)
-    
+
     if not missing_entities:
-        print("Graph is fully connected. No missing entities found!")
+        print("No missing entity pages — every referenced entity has a page!")
         return
 
-    ENTITIES_DIR.mkdir(exist_ok=True, parents=True)
-    print(f"Found {len(missing_entities)} missing entity nodes. Commencing auto-heal...")
-    
+    print(f"Found {len(missing_entities)} missing entity nodes. Agent tasks:")
+
     for entity in missing_entities:
-        print(f"Healing entity page for: {entity}")
         sources = search_sources(entity, pages)
-        
-        context = ""
+        print(f"\n=== AGENT TASK: {entity} ===")
+        print(f"  Write wiki/entities/{sanitize_filename(entity)}.md")
+        print("  (entity page format: SKILL.md Page Format)")
+        print(f"  Referenced by {len(sources)} page(s):")
         for s in sources:
-            context += f"\n\n### {s.name}\n{s.read_text(encoding='utf-8')[:800]}"
-        
-        prompt = f"""You are filling a data gap in the Personal LLM Wiki. 
-Create an Entity definition page for "{entity}".
+            print(f"    - {s.relative_to(REPO_ROOT)}")
 
-Here is how the entity appears in the current sources:
-{context}
+    print(f"\n{len(missing_entities)} entity page(s) to write. Re-run lint afterwards to confirm.")
 
-Format:
----
-title: "{entity}"
-type: entity
-tags: []
-sources: {[s.name for s in sources]}
----
-
-# {entity}
-
-Write a comprehensive paragraph defining what `{entity}` means in the context of this wiki, its main significance, and any actions or associations related to it.
-"""
-        try:
-            result = call_llm(prompt, default_model="claude-3-5-haiku-latest", max_tokens=1500)
-            safe_name = sanitize_filename(entity)
-            out_path = ENTITIES_DIR / f"{safe_name}.md"
-            # Safety: ensure resolved path stays within entities directory
-            if not str(out_path.resolve()).startswith(str(ENTITIES_DIR.resolve())):
-                print(f" [!] Skipping unsafe path for entity: {entity}")
-                continue
-            out_path.write_text(result, encoding="utf-8")
-            print(f" -> Saved to {out_path.relative_to(REPO_ROOT)}")
-        except Exception as e:
-            print(f" [!] Failed to generate {entity}: {e}")
 
 if __name__ == "__main__":
     heal_missing_entities()

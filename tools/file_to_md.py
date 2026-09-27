@@ -1,5 +1,4 @@
 import argparse
-from tqdm import tqdm
 from pathlib import Path
 from markitdown import MarkItDown
 
@@ -35,7 +34,10 @@ def convert_directory_to_md(input_dir: Path, delete_source: bool = False, overwr
     skipped_collision = 0
     converted = 0
 
-    for file_path in tqdm(files_to_process, desc="Converting Files"):
+    total = len(files_to_process)
+    for i, file_path in enumerate(files_to_process, 1):
+        progress = f"[{i}/{total}]"
+
         # skip hidden files and existing markdown files (as conversion sources)
         if file_path.name.startswith('.') or file_path.suffix.lower() == '.md':
             print(f"Skipping conversion of {file_path.name}")
@@ -48,8 +50,8 @@ def convert_directory_to_md(input_dir: Path, delete_source: bool = False, overwr
         # The source is NOT deleted on a collision, so both the pre-existing
         # markdown and the original file survive.
         if output_path.exists() and not overwrite:
-            tqdm.write(
-                f"SKIPPED: '{output_path.name}' already exists; "
+            print(
+                f"{progress} SKIPPED: '{output_path.name}' already exists; "
                 f"not overwriting '{file_path.name}'."
             )
             skipped_collision += 1
@@ -63,10 +65,10 @@ def convert_directory_to_md(input_dir: Path, delete_source: bool = False, overwr
             # optional remove original file (only after a successful write)
             if delete_source:
                 file_path.unlink()
-            tqdm.write(f"Converted: {file_path.name}")
+            print(f"{progress} Converted: {file_path.name}")
             converted += 1
         except Exception as e:
-            tqdm.write(f"FAILED: Could not convert '{file_path.name}'. Reason: {e}")
+            print(f"{progress} FAILED: Could not convert '{file_path.name}'. Reason: {e}")
 
     # summary so skipped collisions are visible at the end of the run
     print("-" * 40)

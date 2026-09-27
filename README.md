@@ -8,8 +8,7 @@ Agent-maintained knowledge wiki: drop source documents into `raw/`, tell the age
 raw/          # Immutable source documents — never modify these
 wiki/         # Agent-owned knowledge layer (index, log, overview,
               #   sources/, entities/, concepts/, syntheses/)
-graph/        # Auto-generated graph data (graph.json, graph.html)
-tools/        # Deterministic Python utilities (health, lint, graph, ingest, query)
+tools/        # Deterministic Python utilities (health, lint, ingest, refresh)
 .opencode/skills/llm-wiki/   # The skill: SKILL.md (engine) + profile.md (domain)
 ```
 
@@ -19,7 +18,7 @@ The agent reads every source, writes structured wiki pages, cross-links them wit
 
 The skill has exactly two layers. Running this engine for a different domain means rewriting one file:
 
-- **`SKILL.md`** — the generic engine: workflows (ingest, query, health, lint, graph), page formats, naming conventions. Identical across every wiki built on it.
+- **`SKILL.md`** — the generic engine: workflows (ingest, query, health, lint), page formats, naming conventions. Identical across every wiki built on it.
 - **`profile.md`** — the domain layer: domain identity, identifier extraction rules (here: JOB IDs and appl codes), specialized templates (here: shift on-call logs), specialized queries, domain lint checks and hard rules.
 
 This repo currently runs the **nobet** profile (Takas Production on-call/shift logs).
@@ -44,7 +43,6 @@ query: JOB04091 neden hata aldı?      # domain lookups per profile.md
 query: MSCINCOM hataları
 health                                # structural check, zero LLM calls
 lint                                  # content quality: orphans, contradictions, gaps
-build graph                           # graph.html visualization
 ```
 
 ## Browse in Obsidian

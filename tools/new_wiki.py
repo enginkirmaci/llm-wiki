@@ -107,12 +107,10 @@ def main(argv: list[str] | None = None) -> None:
     # Empty working directories.
     (dest / "raw").mkdir()
     (dest / "raw" / ".gitkeep").touch()
-    (dest / "graph").mkdir()
-    (dest / "graph" / ".gitkeep").touch()
     (dest / "wiki").mkdir()
 
     (dest / ".gitignore").write_text(
-        "tools/__pycache__/\n*.pyc\ngraph/*.html\n", encoding="utf-8")
+        "tools/__pycache__/\n*.pyc\n", encoding="utf-8")
 
     stub = skill_dir / "profile.md"
     print(f"New wiki scaffolded at: {dest.resolve()}")
