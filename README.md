@@ -9,29 +9,29 @@ raw/          # Immutable source documents — never modify these
 wiki/         # Agent-owned knowledge layer (index, log, overview,
               #   sources/, entities/, concepts/, syntheses/)
 tools/        # Deterministic Python utilities (health, lint, search, ingest, refresh)
-.opencode/skills/llm-wiki/   # The skill: SKILL.md (engine) + profile.md (domain)
+.opencode/skills/llm-wiki/   # The skill: SKILL.md (engine) + profile files (domain)
 ```
 
 The agent reads every source, writes structured wiki pages, cross-links them with `[[wikilinks]]`, flags contradictions at ingest time, and keeps a living synthesis in `overview.md`. Unlike RAG, knowledge compiles once and compounds — it is not re-derived at query time.
 
 ## Two-Layer Skill
 
-The skill has exactly two layers. Running this engine for a different domain means rewriting one file:
+The skill has exactly two layers. Running this engine for a different domain means rewriting only the profile files:
 
 - **`SKILL.md`** — the generic engine: workflows (ingest, query, health, lint), page formats, naming conventions. Identical across every wiki built on it.
-- **`profile.md`** — the domain layer: domain identity, identifier extraction rules (here: JOB IDs and appl codes), specialized templates (here: shift on-call logs), specialized queries, domain lint checks and hard rules.
+- **Profile files** — the domain layer, split by task: `profile.md` (manifest: domain identity, identifier extraction rules, domain lint checks, hard rules), `profile-ingest.md` (specialized page/source templates — here: shift on-call logs), `profile-query.md` (specialized queries).
 
 This repo currently runs the **nobet** profile (Takas Production on-call/shift logs).
 
 ## Running Multiple Wikis
 
-One repo = one wiki. To spin up another domain, scaffold a standalone copy — engine and tools are copied as-is, you only fill in the new `profile.md`:
+One repo = one wiki. To spin up another domain, scaffold a standalone copy — engine and tools are copied as-is, you only fill in the new profile files:
 
 ```bash
 python tools/new_wiki.py C:\Repos\llm-wiki-finans --domain finans
 ```
 
-Then drop sources into the new repo's `raw/` and open that folder in OpenCode — its bundled skill (engine + its own `profile.md`) is auto-discovered there.
+Then drop sources into the new repo's `raw/` and open that folder in OpenCode — its bundled skill (engine + its own profile files) is auto-discovered there.
 
 ## Usage
 
@@ -39,7 +39,7 @@ Open in OpenCode and talk to the agent:
 
 ```
 ingest raw/nobet/2024-q1-log.md       # ingest with auto-conversion (PDF, DOCX, PPTX, ...)
-query: JOB04091 neden hata aldı?      # domain lookups per profile.md
+query: JOB04091 neden hata aldı?      # domain lookups per profile-query.md
 query: MSCINCOM hataları
 health                                # structural check, zero LLM calls
 lint                                  # content quality: orphans, contradictions, gaps

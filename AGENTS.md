@@ -20,7 +20,7 @@ Quick pre-flight: `python tools/health.py` is deterministic, zero-LLM, and safe 
 The skill has two layers:
 
 - **`SKILL.md`** — the generic engine: page formats, workflows, naming conventions. Identical across every wiki built on this skill; do not put domain knowledge here.
-- **`profile.md`** — the domain layer: domain identity, identifier extraction rules, specialized page/query templates, domain lint checks and hard rules. **The single file that defines what this wiki is about.** To run this wiki for a different domain, rewrite `profile.md` only — `SKILL.md` and `tools/` stay as they are.
+- **Profile files** — the domain layer: `profile.md` is the manifest (domain identity, identifier extraction rules, domain lint checks, hard rules — read at every task); `profile-ingest.md` carries the specialized page/source templates (ingest-time only); `profile-query.md` carries query disambiguation and specialized lookups (query-time). **These three files define what this wiki is about.** To run this wiki for a different domain, rewrite the profile files only — `SKILL.md` and `tools/` stay as they are.
 
 ## Hard Rules
 
