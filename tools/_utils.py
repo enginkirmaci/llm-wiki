@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import sys
 from pathlib import Path
 
 # ── Paths ──────────────────────────────────────────────────────────────
@@ -22,6 +23,50 @@ RAW_DIR = REPO_ROOT / "raw"
 INDEX_FILE = WIKI_DIR / "index.md"
 LOG_FILE = WIKI_DIR / "log.md"
 OVERVIEW_FILE = WIKI_DIR / "overview.md"
+
+
+# ── Console encoding ───────────────────────────────────────────────────
+
+def force_utf8_stdio() -> None:
+    """Force UTF-8 on stdout/stderr regardless of console or redirection.
+
+    On Windows the default console codec is the legacy locale codepage
+    (e.g. cp1252/cp857). When output is piped or captured (agent harness,
+    CI, ``> file``), Python switches from the wide-char console API to that
+    codec, and any non-Latin-1 character — Turkish text from the wiki, the
+    report emoji — raises UnicodeEncodeError. Reconfiguring the streams to
+    UTF-8 with replacement fallback removes both the crash and the
+    dependence on the caller's environment (no PYTHONIOENCODING needed).
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfig = getattr(stream, "reconfigure", None)
+        if reconfig is not None:
+            try:
+                reconfig(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
+        else:  # e.g. pytest capture proxies without reconfigure
+            try:
+                stream.buffer.write = _utf8_write(stream)
+            except AttributeError:
+                pass
+
+
+def _utf8_write(stream):
+    buffer = stream.buffer
+
+    def write(data: str):
+        if isinstance(data, bytes):
+            buffer.write(data)
+        else:
+            buffer.write(data.encode("utf-8", errors="replace"))
+        buffer.flush()
+
+    return write
+
+
+# Re-run safely on every import; cheap when already UTF-8.
+force_utf8_stdio()
 
 # Default metadata files to exclude from wiki page listings.
 _META_EXCLUDE = {"index.md", "log.md", "lint-report.md"}
