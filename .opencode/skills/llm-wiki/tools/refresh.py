@@ -8,10 +8,13 @@ After re-ingesting changed sources, run with --mark-refreshed to record
 the new raw hashes so they stop showing up as stale.
 
 Usage:
-    python .opencode/skills/llm-wiki/tools/refresh.py                        # report stale sources
-    python .opencode/skills/llm-wiki/tools/refresh.py --force                # list all sources, not only stale ones
-    python .opencode/skills/llm-wiki/tools/refresh.py --page sources/X       # scope to a specific page
-    python .opencode/skills/llm-wiki/tools/refresh.py --mark-refreshed       # record current raw hashes as fresh
+    python <skill>/tools/refresh.py                        # report stale sources
+    python <skill>/tools/refresh.py --force                # list all sources, not only stale ones
+    python <skill>/tools/refresh.py --page sources/X       # scope to a specific page
+    python <skill>/tools/refresh.py --mark-refreshed       # record current raw hashes as fresh
+
+(<skill> = this skill's root directory — the parent of tools/. Tools run
+from any working directory.)
 """
 
 import sys
@@ -31,7 +34,7 @@ REFRESH_CACHE = INDEX_CACHE_DIR / ".refresh_cache.json"
 def load_refresh_cache() -> dict:
     if REFRESH_CACHE.exists():
         try:
-            return json.loads(REFRESH_CACHE.read_text())
+            return json.loads(REFRESH_CACHE.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, IOError):
             return {}
     return {}
@@ -39,7 +42,7 @@ def load_refresh_cache() -> dict:
 
 def save_refresh_cache(cache: dict):
     REFRESH_CACHE.parent.mkdir(parents=True, exist_ok=True)
-    REFRESH_CACHE.write_text(json.dumps(cache, indent=2, ensure_ascii=False))
+    REFRESH_CACHE.write_text(json.dumps(cache, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def extract_source_file(content: str) -> str | None:
@@ -138,7 +141,7 @@ def main():
         print(f"  • {wiki_page.name} ← {raw_path.relative_to(SKILL_ROOT)}")
 
     print("\n→ Re-ingest the changed sources via the Ingest Workflow (SKILL.md),")
-    print("  then run: python .opencode/skills/llm-wiki/tools/refresh.py --mark-refreshed")
+    print(f"  then run: python {Path(__file__).resolve()} --mark-refreshed")
 
 
 if __name__ == "__main__":

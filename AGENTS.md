@@ -1,6 +1,6 @@
 # LLM Wiki
 
-This repository is an agent-maintained knowledge wiki. The entire wiki system — skill, tools, sources, knowledge layer — lives inside the **`llm-wiki` skill** at `.opencode/skills/llm-wiki/`; the repository root holds only launcher-level files (`AGENTS.md`, `README.md`, `pyproject.toml`). You never write the wiki by hand — describe what you want and follow the skill below.
+This repository is an agent-maintained knowledge wiki. The entire wiki system — skill, tools, sources, knowledge layer — lives inside the **`llm-wiki` skill** at `.opencode/skills/llm-wiki/`; the repository root holds only launcher-level files (`AGENTS.md`, `README.md`, `LICENSE`). You never write the wiki by hand — describe what you want and follow the skill below.
 
 ## Directory Layout
 
@@ -18,7 +18,9 @@ This repository is an agent-maintained knowledge wiki. The entire wiki system �
 
 ALL operational workflows — ingest, query, health, lint — live in the **`llm-wiki` skill** at `.opencode/skills/llm-wiki/SKILL.md`. Invoke that skill for any wiki operation: ingesting files, querying, health/lint checks, or editing any wiki page (index, log, overview, sources, entities, concepts, syntheses).
 
-Quick pre-flight: `python .opencode/skills/llm-wiki/tools/health.py` is deterministic, zero-LLM, and safe to run every session.
+The skill can also be installed **globally** so this wiki is operable from any project: symlink the skill dir into `~/.config/opencode/skills/` (Linux/macOS) or create a junction into `%USERPROFILE%\.config\opencode\skills\` (Windows) — commands in README → Global Install. The skill is fully self-sufficient and zero-dependency — every tool is stdlib-only Python 3.11+, so it can equally be moved to the global config outright; there is nothing to install. The tools resolve `profile.md`, `raw/`, `wiki/`, and `index/` from their own location — they run from any working directory on any OS, and skill-relative inputs like `raw/foo.md` always resolve.
+
+Quick pre-flight: `python .opencode/skills/llm-wiki/tools/health.py` (or, from any directory, `python ~/.config/opencode/skills/llm-wiki/tools/health.py`) is deterministic, zero-LLM, and safe to run every session.
 
 The skill has two layers:
 

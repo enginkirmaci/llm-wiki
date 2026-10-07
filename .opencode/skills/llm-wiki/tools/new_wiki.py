@@ -8,11 +8,13 @@ fully standalone: open it in OpenCode and its bundled skill is auto-discovered.
 
 Usage:
 
-    python .opencode/skills/llm-wiki/tools/new_wiki.py <dest> --domain <name>
+    python <skill>/tools/new_wiki.py <dest> --domain <name>
 
 Example:
 
-    python .opencode/skills/llm-wiki/tools/new_wiki.py C:\\Repos\\llm-wiki-finans --domain finans
+    python <skill>/tools/new_wiki.py C:\\Repos\\llm-wiki-finans --domain finans
+
+(<skill> = this skill's root directory — the parent of tools/.)
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ from tools._utils import force_utf8_stdio
 
 force_utf8_stdio()
 
-SKILL_ROOT = Path(__file__).parent.parent
+SKILL_ROOT = Path(__file__).resolve().parent.parent
 REPO_ROOT = SKILL_ROOT.parents[2]   # repository root hosting this skill
 
 PROFILE_TEMPLATE = """---
@@ -83,6 +85,23 @@ TODO: extra lint checks beyond the generic ones. Delete if not needed.
 TODO: domain hard rules table (same force as HG-WA-01/02 in SKILL.md).
 """
 
+AGENTS_TEMPLATE = """# LLM Wiki
+
+This repository is an agent-maintained knowledge wiki for the **{domain}**
+domain. The entire wiki system — skill, tools, sources, knowledge layer —
+lives inside the **`llm-wiki` skill** at `.opencode/skills/llm-wiki/`
+(SKILL.md = generic engine, profile.md = domain layer). Invoke that skill
+for any wiki operation: ingesting files, querying, health/lint checks, or
+editing any wiki page (index, log, overview, sources, entities, concepts,
+syntheses).
+
+## Hard Rules
+
+- `raw/` is immutable — never modify source documents.
+- **HG-WA-01** — broken `[[wikilinks]]` MUST NOT be auto-resolved by creating pages; report only.
+- **HG-WA-02** — new commands/workflows MUST NOT duplicate existing coverage; merge instead.
+"""
+
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -116,7 +135,14 @@ def main(argv: list[str] | None = None) -> None:
     (skill_dir / "index").mkdir()
 
     # Ambient instructions for OpenCode sessions opened at the new root.
-    shutil.copyfile(REPO_ROOT / "AGENTS.md", dest / "AGENTS.md")
+    repo_agents = REPO_ROOT / "AGENTS.md"
+    if repo_agents.exists():
+        shutil.copyfile(repo_agents, dest / "AGENTS.md")
+    else:
+        # Skill running from a moved/global location — no repo root beside
+        # it to copy AGENTS.md from; write a minimal generic one instead.
+        (dest / "AGENTS.md").write_text(AGENTS_TEMPLATE.format(domain=args.domain),
+                                        encoding="utf-8")
 
     (dest / ".gitignore").write_text(
         "__pycache__/\n*.pyc\nraw/\nwiki/\nindex/\n", encoding="utf-8")

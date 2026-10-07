@@ -9,9 +9,12 @@ health.py is purely deterministic — zero API calls, fast enough to run
 every session.
 
 Usage:
-    python .opencode/skills/llm-wiki/tools/health.py              # print report to stdout
-    python .opencode/skills/llm-wiki/tools/health.py --save       # also save to wiki/health-report.md
-    python .opencode/skills/llm-wiki/tools/health.py --json       # machine-readable output
+    python <skill>/tools/health.py              # print report to stdout
+    python <skill>/tools/health.py --save       # also save to wiki/health-report.md
+    python <skill>/tools/health.py --json       # machine-readable output
+
+(<skill> = this skill's root directory — the parent of tools/. Tools run
+from any working directory.)
 
 Checks:
   - Empty / stub files (pages with no real content beyond frontmatter)

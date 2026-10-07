@@ -26,12 +26,15 @@ and silently rebuilds whenever any indexed file's hash changes (single hash
 standard: sha256, 16 chars).
 
 Usage:
-    python .opencode/skills/llm-wiki/tools/search.py "<query>"              # BM25 passages (+ fast-path)
-    python .opencode/skills/llm-wiki/tools/search.py "<code> <step>"        # joined identifier forms per profile
-    python .opencode/skills/llm-wiki/tools/search.py "free text query" --layer raw --top 5
-    python .opencode/skills/llm-wiki/tools/search.py "<identifier>" --context 3  # widen hit context
-    python .opencode/skills/llm-wiki/tools/search.py "..." --json           # machine-readable output
-    python .opencode/skills/llm-wiki/tools/search.py "..." --rebuild        # force full index rebuild
+    python <skill>/tools/search.py "<query>"              # BM25 passages (+ fast-path)
+    python <skill>/tools/search.py "<code> <step>"        # joined identifier forms per profile
+    python <skill>/tools/search.py "free text query" --layer raw --top 5
+    python <skill>/tools/search.py "<identifier>" --context 3  # widen hit context
+    python <skill>/tools/search.py "..." --json           # machine-readable output
+    python <skill>/tools/search.py "..." --rebuild        # force full index rebuild
+
+(<skill> = this skill's root directory — the parent of tools/. Tools run
+from any working directory.)
 
 Exit codes: 0 normal (including "no results" — that is an answer),
 1 on usage error.
@@ -461,7 +464,7 @@ def print_json(index: dict, ranked, idents, rebuilt: bool, query: str):
 
 def main() -> int:
     if len(sys.argv) == 1:
-        print("usage: python .opencode/skills/llm-wiki/tools/search.py \"<query>\" [--top N] "
+        print(f"usage: python {Path(__file__).resolve()} \"<query>\" [--top N] "
               "[--layer wiki|raw] [--context N] [--json] [--rebuild]",
               file=sys.stderr)
         return 1

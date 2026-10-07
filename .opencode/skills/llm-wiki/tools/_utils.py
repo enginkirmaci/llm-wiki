@@ -17,9 +17,12 @@ from pathlib import Path
 
 # ── Paths ──────────────────────────────────────────────────────────────
 
-# The skill directory (.opencode/skills/llm-wiki) is the wiki instance
-# root: tools/, raw/, wiki/, index/ and profile.md all live inside it.
-SKILL_ROOT = Path(__file__).parent.parent
+# The skill directory is the wiki instance root: tools/, raw/, wiki/,
+# index/ and profile.md all live inside it. resolve() anchors every path
+# to the real skill location, so the tools behave identically whether
+# they are invoked via a project path or a global symlink such as
+# ~/.config/opencode/skills/llm-wiki.
+SKILL_ROOT = Path(__file__).resolve().parent.parent
 WIKI_DIR = SKILL_ROOT / "wiki"
 RAW_DIR = SKILL_ROOT / "raw"
 INDEX_CACHE_DIR = SKILL_ROOT / "index"   # search/refresh caches

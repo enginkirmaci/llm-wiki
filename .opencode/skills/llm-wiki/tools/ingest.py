@@ -4,27 +4,24 @@ Prepare source documents for agent-driven ingest and validate the wiki.
 
 The LLM knowledge work (writing pages, updating index/overview, flagging
 contradictions) is performed by the agent following the Ingest Workflow in
-.opencode/skills/llm-wiki/SKILL.md. This tool covers only the deterministic
+this skill's SKILL.md. This tool covers only the deterministic
 parts:
 
-  - Auto-converts non-markdown files to .md via markitdown
   - Prints a prepared-source summary (path, hash) plus the consolidated
     wiki context (index, overview, recent sources) for the agent
   - Validates wiki integrity (--validate-only): broken links, index coverage
 
-Usage:
-    python .opencode/skills/llm-wiki/tools/ingest.py <path> [path2 ...]    # prepare sources
-    python .opencode/skills/llm-wiki/tools/ingest.py report.pdf            # auto-converts to .md
-    python .opencode/skills/llm-wiki/tools/ingest.py raw/mixed/ --no-convert  # skip auto-conversion
-    python .opencode/skills/llm-wiki/tools/ingest.py --validate-only       # run validation only
+Markdown (.md) only — convert other formats to markdown before ingesting.
 
-Supported formats (auto-converted via markitdown):
-    .pdf .docx .pptx .xlsx .html .htm .txt .csv .json .xml
-    .rst .rtf .epub .ipynb .yaml .yml .tsv
+Usage:
+    python <skill>/tools/ingest.py <path> [path2 ...]    # prepare sources
+    python <skill>/tools/ingest.py --validate-only       # run validation only
+
+(<skill> = this skill's root directory — the parent of tools/. Tools run
+from any working directory.)
 """
 
 import sys
-import tempfile
 from pathlib import Path
 
 # Bootstrap shared utilities
@@ -33,16 +30,6 @@ from tools._utils import (
     SKILL_ROOT, WIKI_DIR, INDEX_FILE, OVERVIEW_FILE, resolve_input_path,
     read_file, sha256, extract_wikilinks, all_wiki_pages,
 )
-
-# File extensions that can be auto-converted to markdown via markitdown.
-# .md files are ingested directly without conversion.
-CONVERTIBLE_EXTENSIONS = {
-    ".pdf", ".docx", ".pptx", ".xlsx", ".xls",
-    ".html", ".htm", ".txt", ".csv", ".json", ".xml",
-    ".rst", ".rtf", ".epub", ".ipynb",
-    ".yaml", ".yml", ".tsv",
-}
-ALL_SUPPORTED_EXTENSIONS = {".md"} | CONVERTIBLE_EXTENSIONS
 
 
 def build_wiki_context() -> str:
@@ -56,7 +43,7 @@ def build_wiki_context() -> str:
     if sources_dir.exists():
         recent = sorted(sources_dir.glob("*.md"), key=lambda p: p.stat().st_mtime, reverse=True)[:5]
         for p in recent:
-            parts.append(f"## {p.relative_to(SKILL_ROOT)}\n{p.read_text()}")
+            parts.append(f"## {p.relative_to(SKILL_ROOT)}\n{p.read_text(encoding='utf-8')}")
     return "\n\n---\n\n".join(parts)
 
 
@@ -103,63 +90,22 @@ def validate_ingest(changed_pages: list[str] | None = None) -> dict:
     return {"broken_links": broken_links, "unindexed": unindexed}
 
 
-def convert_to_md(source: Path) -> Path:
-    """Convert a non-markdown file to .md using markitdown.
-
-    Returns the path to the converted .md file (placed next to the original
-    with a .md extension, or in a temp location if the source dir is read-only).
-    """
-    try:
-        from markitdown import MarkItDown
-    except ImportError:
-        print("Error: markitdown not installed (needed to convert non-.md files).")
-        print("  Install with: pip install markitdown")
-        sys.exit(1)
-
-    md = MarkItDown(enable_plugins=False)
-    try:
-        result = md.convert(str(source))
-    except Exception as e:
-        print(f"Error: failed to convert '{source.name}': {e}")
-        sys.exit(1)
-
-    # Write converted output next to source as <name>.md
-    output = source.with_suffix(".md")
-    try:
-        output.write_text(result.text_content, encoding="utf-8")
-    except OSError:
-        # Fallback: source directory may be read-only
-        tmp = Path(tempfile.mkdtemp()) / f"{source.stem}.md"
-        tmp.write_text(result.text_content, encoding="utf-8")
-        output = tmp
-
-    print(f"  ✓ Converted {source.name} → {output.name}")
-    return output
-
-
-def ingest(source_path: str, auto_convert: bool = True):
+def ingest(source_path: str):
     source = Path(source_path)
     if not source.exists():
         print(f"Error: file not found: {source_path}")
         sys.exit(1)
 
-    # Auto-convert non-markdown files
     if source.suffix.lower() != ".md":
-        if not auto_convert:
-            print(f"  Skipping non-.md file (--no-convert): {source.name}")
-            return
-        if source.suffix.lower() not in CONVERTIBLE_EXTENSIONS:
-            print(f"  ⚠️  Unsupported format: {source.suffix} — skipping {source.name}")
-            print(f"       Supported: {', '.join(sorted(ALL_SUPPORTED_EXTENSIONS))}")
-            return
-        print(f"  Converting {source.name} to markdown...")
-        source = convert_to_md(source)
+        print(f"  ⚠️  Skipping {source.name}: only markdown is ingested — convert it to .md first.")
+        return
 
     source_content = source.read_text(encoding="utf-8")
     source_hash = sha256(source_content, truncate=16)
 
     print(f"\nPrepared: {source.name}  (hash: {source_hash})")
-    print(f"  Path: {source.relative_to(SKILL_ROOT) if source.is_relative_to(SKILL_ROOT) else source}")
+    src = source.resolve()
+    print(f"  Path: {src.relative_to(SKILL_ROOT) if src.is_relative_to(SKILL_ROOT) else src}")
 
     wiki_context = build_wiki_context()
     if wiki_context:
@@ -167,10 +113,10 @@ def ingest(source_path: str, auto_convert: bool = True):
         print(wiki_context)
 
     print("\n→ AGENT TASK: perform the Ingest Workflow (steps 4–12) from")
-    print("  .opencode/skills/llm-wiki/SKILL.md for this source — write")
+    print(f"  {SKILL_ROOT / 'SKILL.md'} for this source — write")
     print("  wiki/sources/<slug>.md, update index/overview and entity/concept")
     print("  pages, flag contradictions, append to wiki/log.md — then run")
-    print("  python .opencode/skills/llm-wiki/tools/ingest.py --validate-only.")
+    print(f"  python {Path(__file__).resolve()} --validate-only.")
 
 
 if __name__ == "__main__":
@@ -205,34 +151,31 @@ if __name__ == "__main__":
         sys.exit(0)
 
     # Parse flags
-    no_convert = "--no-convert" in sys.argv
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
 
     if not args:
-        print("Usage: python .opencode/skills/llm-wiki/tools/ingest.py <path-to-source> [path2 ...] [dir1 ...]")
-        print("       python .opencode/skills/llm-wiki/tools/ingest.py --validate-only")
-        print("       python .opencode/skills/llm-wiki/tools/ingest.py --no-convert  # skip auto-conversion of non-.md files")
-        print(f"\nSupported formats: {', '.join(sorted(ALL_SUPPORTED_EXTENSIONS))}")
+        print(f"Usage: python {Path(__file__).resolve()} <path-to-source> [path2 ...] [dir1 ...]")
+        print(f"       python {Path(__file__).resolve()} --validate-only")
+        print("\nOnly markdown (.md) files are ingested — convert other formats first.")
         sys.exit(1)
 
     paths_to_process = []
     for arg in args:
         p = resolve_input_path(Path(arg))
         if p.is_file():
-            ext = p.suffix.lower()
-            if ext in ALL_SUPPORTED_EXTENSIONS:
+            if p.suffix.lower() == ".md":
                 paths_to_process.append(p)
             else:
-                print(f"  ⚠️  Skipping unsupported format: {p.name} ({ext})")
+                print(f"  ⚠️  Skipping non-markdown file: {p.name} — convert to .md first")
         elif p.is_dir():
             for f in p.rglob("*"):
-                if f.is_file() and f.suffix.lower() in ALL_SUPPORTED_EXTENSIONS:
+                if f.is_file() and f.suffix.lower() == ".md":
                     paths_to_process.append(f)
         else:
             import glob
             for f in glob.glob(arg, recursive=True):
                 g_p = Path(f)
-                if g_p.is_file() and g_p.suffix.lower() in ALL_SUPPORTED_EXTENSIONS:
+                if g_p.is_file() and g_p.suffix.lower() == ".md":
                     paths_to_process.append(g_p)
 
     # Deduplicate while preserving order
@@ -245,12 +188,11 @@ if __name__ == "__main__":
             unique_paths.append(p)
 
     if not unique_paths:
-        print("Error: no supported files found to ingest.")
-        print(f"Supported formats: {', '.join(sorted(ALL_SUPPORTED_EXTENSIONS))}")
+        print("Error: no markdown files found to ingest.")
         sys.exit(1)
 
     if len(unique_paths) > 1:
         print(f"Batch mode: found {len(unique_paths)} files to prepare.")
 
     for p in unique_paths:
-        ingest(str(p), auto_convert=not no_convert)
+        ingest(str(p))

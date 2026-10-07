@@ -1,11 +1,13 @@
 ---
 name: llm-wiki
-description: Operate the llm-wiki knowledge base in this repository — ingest source documents from raw/ into structured wiki pages, answer questions from the wiki, run structural health checks, and run content-quality lint. Use whenever the user asks to ingest a file, query the wiki, check wiki health or lint, or maintain any wiki layer (index, log, overview, sources, entities, concepts, syntheses).
+description: Operate the llm-wiki knowledge base — ingest source documents from raw/ into structured wiki pages, answer questions from the wiki, run structural health checks, and run content-quality lint. Use whenever the user asks to ingest a file, query the wiki, check wiki health or lint, or maintain any wiki layer (index, log, overview, sources, entities, concepts, syntheses).
 ---
 
 # LLM Wiki — Engine
 
-This skill defines how to operate the knowledge wiki in this repository. Everything the skill needs lives inside its own directory (`.opencode/skills/llm-wiki/`): `profile.md` next to this file, plus `tools/`, `raw/`, and `wiki/` — all paths in this skill are relative to that directory. Source documents in `raw/` are immutable — never modify them; you own and maintain the entire `wiki/` layer. No API key or LLM calls are needed for the agent-driven workflows — you read, write, and link markdown directly, assisted by deterministic helpers under `tools/`. Commands are run from the repository root, so tools are invoked as `python .opencode/skills/llm-wiki/tools/<script>.py` (input paths like `raw/foo.md` resolve from the repo root too).
+This skill defines how to operate an agent-maintained knowledge wiki. Everything the skill needs lives inside its own directory: `profile.md` next to this file, plus `tools/`, `raw/`, and `wiki/`. The skill may be installed as a **project skill** (`.opencode/skills/llm-wiki/`) or **globally** (`~/.config/opencode/skills/llm-wiki/` on Linux/macOS — a symlink; `%USERPROFILE%\.config\opencode\skills\llm-wiki\` on Windows — a junction) — both expose the same files. Source documents in `raw/` are immutable — never modify them; you own and maintain the entire `wiki/` layer. No API key or LLM calls are needed for the agent-driven workflows — you read, write, and link markdown directly, assisted by deterministic helpers under `tools/`.
+
+**Command convention:** tool commands below are written as `python <skill>/tools/<script>.py`, where `<skill>` is this skill's own directory — the folder containing this SKILL.md (e.g. `~/.config/opencode/skills/llm-wiki` for the global install, `.opencode/skills/llm-wiki` for a project install; on Windows `%USERPROFILE%\.config\opencode\skills\llm-wiki`, and PowerShell expands `~` the same way). The tools are stdlib-only (zero dependencies — nothing to install), cross-platform, and resolve `profile.md`, `raw/`, `wiki/`, and `index/` from their own location, so every command runs from any working directory on any OS. Only input document paths come from your current directory: absolute and existing relative paths pass through, and skill-relative paths like `raw/foo.md` also work.
 
 ## Two-Layer Architecture
 
@@ -40,7 +42,7 @@ Plain English requests mapping to these operations are equivalent to the trigger
 
 ## Directory Layout
 
-Everything lives inside this skill's directory (`.opencode/skills/llm-wiki/`); paths below are relative to it:
+Everything lives inside this skill's own directory (`<skill>`); paths below are relative to it:
 
 ```
 SKILL.md     # This engine file (generic — identical across every wiki)
@@ -79,10 +81,10 @@ Use `[[PageName]]` wikilinks to link to other wiki pages.
 
 ## Ingest Workflow
 
-**Supported formats:** Markdown (`.md`) is ingested directly. Non-markdown files (`.pdf`, `.docx`, `.pptx`, `.xlsx`, `.html`, `.txt`, `.csv`, `.json`, `.xml`, `.rst`, `.rtf`, `.epub`, `.ipynb`, `.yaml`, `.yml`, `.tsv`) are auto-converted to markdown via [markitdown](https://github.com/microsoft/markitdown) before ingestion. Use `--no-convert` to skip auto-conversion.
+**Supported formats:** Markdown (`.md`) only — convert other formats (PDF, DOCX, …) to markdown before ingesting.
 
 Steps (in order):
-1. Prepare the source: run `python .opencode/skills/llm-wiki/tools/ingest.py <path>` — it auto-converts non-markdown files via markitdown (use `--no-convert` to skip) and prints the prepared path/hash plus the current wiki context. Then read the prepared document fully.
+1. Prepare the source: run `python <skill>/tools/ingest.py <path>` — it prints the prepared path/hash plus the current wiki context. Then read the prepared document fully.
 2. Read `wiki/index.md` and `wiki/overview.md` for current wiki context
 3. **Hook — domain source template:** if the source matches a template in `profile.md` §4, use it; otherwise use the generic Source Page Format below
 4. Write `wiki/sources/<slug>.md` using the selected template
@@ -93,7 +95,7 @@ Steps (in order):
 9. **Hook — domain identifiers:** apply `profile.md` §2 — extract domain-specific identifiers (codes, IDs, tags) and ensure entity/concept pages exist for them per that section's rules
 10. Flag any contradictions with existing wiki content
 11. Append to `wiki/log.md`: `## [YYYY-MM-DD] ingest | <Title>`
-12. **Post-ingest validation** — run `python .opencode/skills/llm-wiki/tools/ingest.py --validate-only` (checks broken `[[wikilinks]]` and index coverage); fix anything it reports and print a change summary
+12. **Post-ingest validation** — run `python <skill>/tools/ingest.py --validate-only` (checks broken `[[wikilinks]]` and index coverage); fix anything it reports and print a change summary
 
 ### Source Page Format
 
@@ -131,7 +133,7 @@ A source may qualify for a domain template (`profile.md` §4) — in that case t
 **Intake — Hook — query disambiguation:** before anything else, match the question against the disambiguation table in `profile.md` §5. If it resolves to a specialized query, run that query's steps from `profile.md` §6 (applying its answer-quality rules and offering to save to `wiki/syntheses/`) instead of the generic steps below. At query time read only `profile.md` §5–§6 — the other sections are ingest/lint-time and need not be loaded.
 
 Generic steps:
-1. Run `python .opencode/skills/llm-wiki/tools/search.py "<question keywords>"` — BM25 over `wiki/` + `raw/` returns ranked passages with `path:start-end` line provenance (the index auto-rebuilds when files change)
+1. Run `python <skill>/tools/search.py "<question keywords>"` — BM25 over `wiki/` + `raw/` returns ranked passages with `path:start-end` line provenance (the index auto-rebuilds when files change)
 2. Identifier fast-path: queries containing the domain's identifiers (patterns defined ONLY in `profile.md` §2 — this engine has none) get exact line hits whose **content** is printed inline, and an identifier matching a dedicated page (a page whose stem equals the identifier, e.g. an entity page named after it) prints that page's content too — as do saved synthesis pages whose filename mentions the identifier, so a previously answered question is served in the same single call — answer from the search output alone whenever it already carries everything needed; open listed slices only when the snippets are insufficient (long sections, wide context — `--context N` widens identifier hits). Without a profile the search is pure BM25. Consult `wiki/index.md` only if you need catalog orientation
 3. Synthesize a **self-contained** answer (answer-quality rules): the body must be explanatory and carry everything the reader needs inline — do NOT use `[[wikilinks]]` in the body; instead inline the relevant content from the linked pages (steps, commands, criteria) so the reader never has to open them. Define jargon on first use. List source pages only at the very end as a link-list (e.g. `## Kaynak Sayfalar` / `## Source Pages`) — that end list is the only place `[[PageName]]` links appear
 4. Ask the user if they want the answer filed as `wiki/syntheses/<slug>.md`
@@ -142,7 +144,7 @@ Generic steps:
 
 Two stages: structural checks run via the tool, semantic analysis is agent work.
 
-**Stage 1 — structural (tool):** run `python .opencode/skills/llm-wiki/tools/lint.py`. It checks:
+**Stage 1 — structural (tool):** run `python <skill>/tools/lint.py`. It checks:
 - **Orphan pages** — wiki pages with no inbound `[[links]]` from other pages
 - **Broken links** — `[[WikiLinks]]` pointing to pages that don't exist
 - **Missing entity pages** — entities mentioned in 3+ pages but lacking their own page
@@ -160,7 +162,7 @@ Output the combined report and ask if the user wants it saved to `wiki/lint-repo
 
 ## Health Workflow
 
-Run: `python .opencode/skills/llm-wiki/tools/health.py` (or `python .opencode/skills/llm-wiki/tools/health.py --json` for machine-readable output)
+Run: `python <skill>/tools/health.py` (or `python <skill>/tools/health.py --json` for machine-readable output)
 
 Fast structural integrity checks — **zero LLM calls**, safe to run every session:
 - **Empty / stub files** — pages with no content beyond frontmatter (rate-limit damage)

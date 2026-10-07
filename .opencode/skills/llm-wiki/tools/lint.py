@@ -5,8 +5,11 @@ from __future__ import annotations
 Lint the LLM Wiki for structural health issues.
 
 Usage:
-    python .opencode/skills/llm-wiki/tools/lint.py
-    python .opencode/skills/llm-wiki/tools/lint.py --save          # save lint report to wiki/lint-report.md
+    python <skill>/tools/lint.py
+    python <skill>/tools/lint.py --save          # save lint report to wiki/lint-report.md
+
+(<skill> = this skill's root directory — the parent of tools/. Tools run
+from any working directory.)
 
 Structural checks (this tool):
   - Orphan pages (no inbound wikilinks from other pages)
@@ -157,7 +160,8 @@ def run_lint():
 
     if missing_entities:
         report_lines.append("### Missing Entity Pages (mentioned 3+ times but no page)")
-        report_lines.append("> [!warning] Action Required\n> Run `python3 .opencode/skills/llm-wiki/tools/heal.py` to automatically materialize these missing entity pages.")
+        heal_cmd = Path(__file__).resolve().parent / "heal.py"
+        report_lines.append(f"> [!warning] Action Required\n> Run `python {heal_cmd}` to automatically materialize these missing entity pages.")
         for name in missing_entities:
             report_lines.append(f"- `[[{name}]]`")
         report_lines.append("")

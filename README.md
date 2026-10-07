@@ -36,12 +36,34 @@ python .opencode/skills/llm-wiki/tools/new_wiki.py C:\Repos\llm-wiki-finans --do
 
 Then drop sources into the new wiki's `raw/` and open that folder in OpenCode — its bundled skill (engine + its own `profile.md`) is auto-discovered there.
 
+## Global Install
+
+The skill can be made available from any project, not only this repository: link this repo's `.opencode/skills/llm-wiki/` into OpenCode's global skills directory, and OpenCode auto-discovers the wiki skill globally, operating on this wiki's `raw/`/`wiki/` layers wherever you are. The tools resolve every path from their own location — commands work from any working directory and any OS.
+
+**Linux/macOS** — symlink:
+
+```bash
+mkdir -p ~/.config/opencode/skills
+ln -s "$(pwd)/.opencode/skills/llm-wiki" ~/.config/opencode/skills/llm-wiki
+```
+
+**Windows** — junction (no admin rights or Developer Mode needed; a symlink would require them). OpenCode reads global skills from `%USERPROFILE%\.config\opencode\skills\`:
+
+```powershell
+mkdir "$env:USERPROFILE\.config\opencode\skills" -Force
+New-Item -ItemType Junction -Path "$env:USERPROFILE\.config\opencode\skills\llm-wiki" -Target "C:\Repos\llm-wiki\.opencode\skills\llm-wiki"
+```
+
+(or `mklink /J "%USERPROFILE%\.config\opencode\skills\llm-wiki" "C:\Repos\llm-wiki\.opencode\skills\llm-wiki"` from cmd.exe — adjust the target to wherever this repo is cloned). PowerShell expands `~`, so `python ~\.config\opencode\skills\llm-wiki\tools\health.py` works there.
+
+The tools are stdlib-only Python 3.11+ and run with plain `python` on any OS — there are no dependencies to install. Prefer to **move** the skill into the global config instead of linking? That works too; just know the engine then leaves git tracking, and `new_wiki.py` falls back to a generic `AGENTS.md` (no repo root beside it to copy from).
+
 ## Usage
 
 Open in OpenCode and talk to the agent:
 
 ```
-ingest raw/nobet/2024-q1-log.md       # ingest with auto-conversion (PDF, DOCX, PPTX, ...)
+ingest raw/nobet/2024-q1-log.md       # ingest a markdown source
 query: JOB04091 neden hata aldı?      # domain lookups per profile.md
 query: MSCINCOM hataları
 health                                # structural check, zero LLM calls
