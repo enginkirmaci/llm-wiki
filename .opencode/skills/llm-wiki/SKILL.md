@@ -1,6 +1,6 @@
 ---
 name: llm-wiki
-description: Operate the llm-wiki knowledge base — ingest source documents from raw/ into structured wiki pages, answer questions from the wiki, run structural health checks, and run content-quality lint. Use whenever the user asks to ingest a file, query the wiki, check wiki health or lint, or maintain any wiki layer (index, log, overview, sources, entities, concepts, syntheses).
+description: "Operate the llm-wiki knowledge base — ingest markdown source documents from raw/ into structured wiki pages, answer questions from the wiki, run structural health checks, and run content-quality lint. Use whenever the user asks to ingest a file, query the wiki, check wiki health or lint, or maintain any wiki layer (index, log, overview, sources, entities, concepts, syntheses). This wiki's domain and its trigger phrases are defined in profile.md §1."
 ---
 
 # LLM Wiki — Engine

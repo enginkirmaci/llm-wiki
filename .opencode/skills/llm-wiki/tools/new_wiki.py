@@ -50,6 +50,13 @@ generic behavior for that hook.
 
 TODO: what this wiki covers, example user questions, domain trigger phrases.
 
+The phrases defined here are the domain source of truth. SKILL.md
+(including its frontmatter description) stays domain-free — it is the
+generic engine. For reliable triggering from sessions opened outside this
+repository, mirror the phrases into ambient instructions: the repo-root
+AGENTS.md and/or the machine's global OpenCode instructions
+(~/.config/opencode/AGENTS.md, wired via the `instructions` config key).
+
 ## 2. Identifier Extraction
 
 TODO: domain identifiers (codes, IDs, tags) to extract on ingest, the regex
@@ -120,6 +127,10 @@ def main(argv: list[str] | None = None) -> None:
     skill_dir.mkdir(parents=True)
 
     # Generic SKILL.md verbatim + engine tools (safe to copy wholesale).
+    # SKILL.md — including its frontmatter description — stays domain-free;
+    # domain triggers live in profile.md §1 and are bridged to triggering
+    # via ambient instructions (repo AGENTS.md / global OpenCode config),
+    # never by editing the engine.
     shutil.copyfile(SKILL_ROOT / "SKILL.md", skill_dir / "SKILL.md")
     shutil.copytree(SKILL_ROOT / "tools", skill_dir / "tools",
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
