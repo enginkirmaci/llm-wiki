@@ -17,12 +17,29 @@ from pathlib import Path
 
 # ── Paths ──────────────────────────────────────────────────────────────
 
-REPO_ROOT = Path(__file__).parent.parent
-WIKI_DIR = REPO_ROOT / "wiki"
-RAW_DIR = REPO_ROOT / "raw"
+# The skill directory (.opencode/skills/llm-wiki) is the wiki instance
+# root: tools/, raw/, wiki/, index/ and profile.md all live inside it.
+SKILL_ROOT = Path(__file__).parent.parent
+WIKI_DIR = SKILL_ROOT / "wiki"
+RAW_DIR = SKILL_ROOT / "raw"
+INDEX_CACHE_DIR = SKILL_ROOT / "index"   # search/refresh caches
+PROFILE_FILE = SKILL_ROOT / "profile.md"
 INDEX_FILE = WIKI_DIR / "index.md"
 LOG_FILE = WIKI_DIR / "log.md"
 OVERVIEW_FILE = WIKI_DIR / "overview.md"
+
+
+def resolve_input_path(p: Path) -> Path:
+    """Resolve a user-supplied input path.
+
+    Absolute and existing cwd-relative paths pass through untouched; a
+    relative path that doesn't exist from the cwd is retried against the
+    skill root, so `raw/foo.md` works from any working directory.
+    """
+    if p.is_absolute() or p.exists():
+        return p
+    candidate = SKILL_ROOT / p
+    return candidate if candidate.exists() else p
 
 
 # ── Console encoding ───────────────────────────────────────────────────
@@ -83,7 +100,7 @@ def write_file(path: Path, content: str):
     """Write UTF-8 content to file, creating parent directories as needed."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
-    print(f"  wrote: {path.relative_to(REPO_ROOT)}")
+    print(f"  wrote: {path.relative_to(SKILL_ROOT)}")
 
 
 # ── Hashing ────────────────────────────────────────────────────────────

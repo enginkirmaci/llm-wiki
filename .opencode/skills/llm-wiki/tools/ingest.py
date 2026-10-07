@@ -13,10 +13,10 @@ parts:
   - Validates wiki integrity (--validate-only): broken links, index coverage
 
 Usage:
-    python tools/ingest.py <path> [path2 ...]    # prepare sources
-    python tools/ingest.py report.pdf            # auto-converts to .md
-    python tools/ingest.py raw/mixed/ --no-convert  # skip auto-conversion
-    python tools/ingest.py --validate-only       # run validation only
+    python .opencode/skills/llm-wiki/tools/ingest.py <path> [path2 ...]    # prepare sources
+    python .opencode/skills/llm-wiki/tools/ingest.py report.pdf            # auto-converts to .md
+    python .opencode/skills/llm-wiki/tools/ingest.py raw/mixed/ --no-convert  # skip auto-conversion
+    python .opencode/skills/llm-wiki/tools/ingest.py --validate-only       # run validation only
 
 Supported formats (auto-converted via markitdown):
     .pdf .docx .pptx .xlsx .html .htm .txt .csv .json .xml
@@ -30,7 +30,7 @@ from pathlib import Path
 # Bootstrap shared utilities
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from tools._utils import (
-    REPO_ROOT, WIKI_DIR, INDEX_FILE, OVERVIEW_FILE,
+    SKILL_ROOT, WIKI_DIR, INDEX_FILE, OVERVIEW_FILE, resolve_input_path,
     read_file, sha256, extract_wikilinks, all_wiki_pages,
 )
 
@@ -56,7 +56,7 @@ def build_wiki_context() -> str:
     if sources_dir.exists():
         recent = sorted(sources_dir.glob("*.md"), key=lambda p: p.stat().st_mtime, reverse=True)[:5]
         for p in recent:
-            parts.append(f"## {p.relative_to(REPO_ROOT)}\n{p.read_text()}")
+            parts.append(f"## {p.relative_to(SKILL_ROOT)}\n{p.read_text()}")
     return "\n\n---\n\n".join(parts)
 
 
@@ -159,7 +159,7 @@ def ingest(source_path: str, auto_convert: bool = True):
     source_hash = sha256(source_content, truncate=16)
 
     print(f"\nPrepared: {source.name}  (hash: {source_hash})")
-    print(f"  Path: {source.relative_to(REPO_ROOT) if source.is_relative_to(REPO_ROOT) else source}")
+    print(f"  Path: {source.relative_to(SKILL_ROOT) if source.is_relative_to(SKILL_ROOT) else source}")
 
     wiki_context = build_wiki_context()
     if wiki_context:
@@ -170,7 +170,7 @@ def ingest(source_path: str, auto_convert: bool = True):
     print("  .opencode/skills/llm-wiki/SKILL.md for this source — write")
     print("  wiki/sources/<slug>.md, update index/overview and entity/concept")
     print("  pages, flag contradictions, append to wiki/log.md — then run")
-    print("  python tools/ingest.py --validate-only.")
+    print("  python .opencode/skills/llm-wiki/tools/ingest.py --validate-only.")
 
 
 if __name__ == "__main__":
@@ -209,15 +209,15 @@ if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
 
     if not args:
-        print("Usage: python tools/ingest.py <path-to-source> [path2 ...] [dir1 ...]")
-        print("       python tools/ingest.py --validate-only")
-        print("       python tools/ingest.py --no-convert  # skip auto-conversion of non-.md files")
+        print("Usage: python .opencode/skills/llm-wiki/tools/ingest.py <path-to-source> [path2 ...] [dir1 ...]")
+        print("       python .opencode/skills/llm-wiki/tools/ingest.py --validate-only")
+        print("       python .opencode/skills/llm-wiki/tools/ingest.py --no-convert  # skip auto-conversion of non-.md files")
         print(f"\nSupported formats: {', '.join(sorted(ALL_SUPPORTED_EXTENSIONS))}")
         sys.exit(1)
 
     paths_to_process = []
     for arg in args:
-        p = Path(arg)
+        p = resolve_input_path(Path(arg))
         if p.is_file():
             ext = p.suffix.lower()
             if ext in ALL_SUPPORTED_EXTENSIONS:

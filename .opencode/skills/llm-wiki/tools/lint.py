@@ -5,8 +5,8 @@ from __future__ import annotations
 Lint the LLM Wiki for structural health issues.
 
 Usage:
-    python tools/lint.py
-    python tools/lint.py --save          # save lint report to wiki/lint-report.md
+    python .opencode/skills/llm-wiki/tools/lint.py
+    python .opencode/skills/llm-wiki/tools/lint.py --save          # save lint report to wiki/lint-report.md
 
 Structural checks (this tool):
   - Orphan pages (no inbound wikilinks from other pages)
@@ -29,7 +29,7 @@ from datetime import date
 # Bootstrap shared utilities
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from tools._utils import (
-    REPO_ROOT, WIKI_DIR, LOG_FILE,
+    SKILL_ROOT, WIKI_DIR, LOG_FILE,
     read_file, all_wiki_pages, extract_wikilinks, append_log,
 )
 
@@ -102,7 +102,7 @@ def check_link_density(pages: list[Path], min_outbound: int = 2) -> list[dict]:
         unique_links = set(link.lower() for link in links)
         if len(unique_links) < min_outbound:
             results.append({
-                "path": str(p.relative_to(REPO_ROOT)),
+                "path": str(p.relative_to(SKILL_ROOT)),
                 "outbound_links": len(unique_links),
                 "links": sorted(unique_links),
             })
@@ -146,18 +146,18 @@ def run_lint():
     if orphans:
         report_lines.append("### Orphan Pages (no inbound links)")
         for p in orphans:
-            report_lines.append(f"- `{p.relative_to(REPO_ROOT)}`")
+            report_lines.append(f"- `{p.relative_to(SKILL_ROOT)}`")
         report_lines.append("")
 
     if broken:
         report_lines.append("### Broken Wikilinks")
         for page, link in broken:
-            report_lines.append(f"- `{page.relative_to(REPO_ROOT)}` links to `[[{link}]]` — not found")
+            report_lines.append(f"- `{page.relative_to(SKILL_ROOT)}` links to `[[{link}]]` — not found")
         report_lines.append("")
 
     if missing_entities:
         report_lines.append("### Missing Entity Pages (mentioned 3+ times but no page)")
-        report_lines.append("> [!warning] Action Required\n> Run `python3 tools/heal.py` to automatically materialize these missing entity pages.")
+        report_lines.append("> [!warning] Action Required\n> Run `python3 .opencode/skills/llm-wiki/tools/heal.py` to automatically materialize these missing entity pages.")
         for name in missing_entities:
             report_lines.append(f"- `[[{name}]]`")
         report_lines.append("")
@@ -199,7 +199,7 @@ if __name__ == "__main__":
     if args.save and report:
         report_path = WIKI_DIR / "lint-report.md"
         report_path.write_text(report, encoding="utf-8")
-        print(f"\nSaved: {report_path.relative_to(REPO_ROOT)}")
+        print(f"\nSaved: {report_path.relative_to(SKILL_ROOT)}")
 
     today = date.today().isoformat()
     append_log(f"## [{today}] lint | Wiki health check\n\nRan lint. See lint-report.md for details.")

@@ -70,7 +70,7 @@ identifiers:
     exclude: '^JOB$'
 ```
 
-Tersine dönüş: `<appl> <adim>` (örn. `CLRLMT 4607`) → `python tools/search.py
+Tersine dönüş: `<appl> <adim>` (örn. `CLRLMT 4607`) → `python .opencode/skills/llm-wiki/tools/search.py
 "<appl> <adim>"` identifier fast-path'i birleşik `APPL-adim` taramasıyla JOB
 ID'sini ve adım numarasını tek çağrıda, satır içerikleriyle bulur.
 
@@ -212,7 +212,7 @@ Format ile ingest edilir; JOB/appl çıkarımı (§2) her iki şablonda da yapı
 | Free text | General query | "visa hataları" | Jenerik Query Workflow |
 
 > Bir sorgu birden çok appl koduna eşleşıyorsa kullanıcıya sor. Adım numarası
-> appl'siz geliyorsa `python tools/search.py "<adim>"` çıplak numarayı
+> appl'siz geliyorsa `python .opencode/skills/llm-wiki/tools/search.py "<adim>"` çıplak numarayı
 > (yıl biçimi hariç) exact satır taramasıyla, satır içerikleriyle arar;
 > BM25 pasajları bağlamı sıralar.
 >
@@ -251,7 +251,7 @@ geçerlidir; syntheses'e kaydedilen cevaplar da aynı biçimi taşır:
 > dedicated page (entity) ve kayıtlı synthesis sayfalarının içeriğini
 > çıktıda taşır; ek sayfa okumaları istisnadır.
 
-1. `python tools/search.py "<JOB-id>"` çalıştır — identifier taraması tüm
+1. `python .opencode/skills/llm-wiki/tools/search.py "<JOB-id>"` çalıştır — identifier taraması tüm
    wiki+raw'da dosya:satır isabetlerini satır içerikleriyle verir, eşleşen
    entity sayfası varsa içeriği de çıktıdadır; job'ı kapsayan kayıtlı bir
    synthesis (`wiki/syntheses/<job>-*.md`) varsa onun içeriği de aynı
@@ -289,7 +289,7 @@ geçerlidir; syntheses'e kaydedilen cevaplar da aynı biçimi taşır:
 
 ### Appl Lookup (`query appl: <APPL-code>`)
 
-1. `python tools/search.py "<APPL> [<adim>]"` çalıştır — identifier taraması
+1. `python .opencode/skills/llm-wiki/tools/search.py "<APPL> [<adim>]"` çalıştır — identifier taraması
    hem tek başına (`CLRLMT`) hem önek biçimlerini (`CLRLMT-4607`,
    `CLRLMT 4607`) tek çağrıda bulur; eşleşen appl concept sayfasının ve bu
    appl'i kapsayan kayıtlı synthesis'ların içeriği de çıktıdadır; BM25

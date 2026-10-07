@@ -21,16 +21,17 @@ saved synthesis pages whose filename mentions the identifier, so a
 previously answered question is served in the same single call. Without a
 profile (or identifiers block) the search is pure BM25.
 
-The index is cached at .search_index.json and silently rebuilds whenever
-any indexed file's hash changes (single hash standard: sha256, 16 chars).
+The index is cached at index/.search_index.json (inside the skill directory)
+and silently rebuilds whenever any indexed file's hash changes (single hash
+standard: sha256, 16 chars).
 
 Usage:
-    python tools/search.py "<query>"              # BM25 passages (+ fast-path)
-    python tools/search.py "<code> <step>"        # joined identifier forms per profile
-    python tools/search.py "free text query" --layer raw --top 5
-    python tools/search.py "<identifier>" --context 3  # widen hit context
-    python tools/search.py "..." --json           # machine-readable output
-    python tools/search.py "..." --rebuild        # force full index rebuild
+    python .opencode/skills/llm-wiki/tools/search.py "<query>"              # BM25 passages (+ fast-path)
+    python .opencode/skills/llm-wiki/tools/search.py "<code> <step>"        # joined identifier forms per profile
+    python .opencode/skills/llm-wiki/tools/search.py "free text query" --layer raw --top 5
+    python .opencode/skills/llm-wiki/tools/search.py "<identifier>" --context 3  # widen hit context
+    python .opencode/skills/llm-wiki/tools/search.py "..." --json           # machine-readable output
+    python .opencode/skills/llm-wiki/tools/search.py "..." --rebuild        # force full index rebuild
 
 Exit codes: 0 normal (including "no results" — that is an answer),
 1 on usage error.
@@ -46,10 +47,9 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from tools._utils import REPO_ROOT, RAW_DIR, read_file, sha256, all_wiki_pages
+from tools._utils import SKILL_ROOT, INDEX_CACHE_DIR, PROFILE_FILE, RAW_DIR, read_file, sha256, all_wiki_pages
 
-SEARCH_CACHE = REPO_ROOT / ".search_index.json"
-PROFILE_FILE = REPO_ROOT / ".opencode" / "skills" / "llm-wiki" / "profile.md"
+SEARCH_CACHE = INDEX_CACHE_DIR / ".search_index.json"
 CACHE_VERSION = 1
 K1, B = 1.5, 0.75
 SECTION_MAX_LINES = 120
@@ -167,7 +167,7 @@ def load_or_build(files, force: bool = False) -> tuple[dict, bool, list]:
     docs, manifest = [], {}
     for path, layer in files:
         text = read_file(path)
-        rel = path.relative_to(REPO_ROOT).as_posix()
+        rel = path.relative_to(SKILL_ROOT).as_posix()
         docs.append((rel, layer, text))
         manifest[rel] = sha256(text, truncate=16)
 
@@ -180,6 +180,7 @@ def load_or_build(files, force: bool = False) -> tuple[dict, bool, list]:
             pass
 
     index = build_index(docs)
+    SEARCH_CACHE.parent.mkdir(parents=True, exist_ok=True)
     SEARCH_CACHE.write_text(
         json.dumps(index, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
@@ -460,7 +461,7 @@ def print_json(index: dict, ranked, idents, rebuilt: bool, query: str):
 
 def main() -> int:
     if len(sys.argv) == 1:
-        print("usage: python tools/search.py \"<query>\" [--top N] "
+        print("usage: python .opencode/skills/llm-wiki/tools/search.py \"<query>\" [--top N] "
               "[--layer wiki|raw] [--context N] [--json] [--rebuild]",
               file=sys.stderr)
         return 1
@@ -486,8 +487,8 @@ def main() -> int:
     index, rebuilt, docs = load_or_build(files, force=args.rebuild)
     ranked = bm25_rank(index, query, args.top, args.layer)
     wiki_pages = all_wiki_pages(extra_exclude={"health-report.md"})
-    page_stems = {p.stem: p.relative_to(REPO_ROOT).as_posix() for p in wiki_pages}
-    synth_rels = [p.relative_to(REPO_ROOT).as_posix() for p in wiki_pages
+    page_stems = {p.stem: p.relative_to(SKILL_ROOT).as_posix() for p in wiki_pages}
+    synth_rels = [p.relative_to(SKILL_ROOT).as_posix() for p in wiki_pages
                   if p.parent.name == "syntheses"]
     specs = load_identifier_specs()
     idents = []

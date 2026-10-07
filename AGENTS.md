@@ -1,21 +1,24 @@
 # LLM Wiki
 
-This repository is an agent-maintained knowledge wiki: source documents live in `raw/` (immutable), and the agent builds and maintains a structured, interlinked wiki in `wiki/`. You never write the wiki by hand — describe what you want and follow the skill below.
+This repository is an agent-maintained knowledge wiki. The entire wiki system — skill, tools, sources, knowledge layer — lives inside the **`llm-wiki` skill** at `.opencode/skills/llm-wiki/`; the repository root holds only launcher-level files (`AGENTS.md`, `README.md`, `pyproject.toml`). You never write the wiki by hand — describe what you want and follow the skill below.
 
 ## Directory Layout
 
 ```
-raw/          # Immutable source documents — never modify these
-wiki/         # Agent-owned knowledge layer (created at first ingest)
-tools/        # Standalone Python scripts (health.py, lint.py, ingest.py, ...)
-.opencode/    # OpenCode integration — skills
+.opencode/skills/llm-wiki/   # The whole wiki system — everything the skill needs
+  SKILL.md     # Generic engine (workflows, page formats, naming)
+  profile.md   # Domain layer — the single file defining what this wiki is about
+  tools/       # Deterministic Python scripts (health.py, lint.py, ingest.py, ...)
+  raw/         # Immutable source documents — never modify these (gitignored)
+  wiki/        # Agent-owned knowledge layer (created at first ingest; gitignored)
+  index/       # Search/refresh caches (gitignored)
 ```
 
 ## Operating the Wiki
 
 ALL operational workflows — ingest, query, health, lint — live in the **`llm-wiki` skill** at `.opencode/skills/llm-wiki/SKILL.md`. Invoke that skill for any wiki operation: ingesting files, querying, health/lint checks, or editing any wiki page (index, log, overview, sources, entities, concepts, syntheses).
 
-Quick pre-flight: `python tools/health.py` is deterministic, zero-LLM, and safe to run every session.
+Quick pre-flight: `python .opencode/skills/llm-wiki/tools/health.py` is deterministic, zero-LLM, and safe to run every session.
 
 The skill has two layers:
 

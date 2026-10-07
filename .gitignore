@@ -5,6 +5,6 @@ __pycache__/
 .zcode/
 raw/
 wiki/
+index/
 uv.lock
-.refresh_cache.json
-.search_index.json
+.zcodeignore

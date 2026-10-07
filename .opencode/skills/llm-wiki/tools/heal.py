@@ -10,7 +10,7 @@ optionally delegating each page to a subagent. Re-run lint afterwards to
 confirm the gaps are closed.
 
 Usage:
-    python tools/heal.py
+    python .opencode/skills/llm-wiki/tools/heal.py
 """
 
 import re
@@ -19,7 +19,7 @@ from pathlib import Path
 
 # Bootstrap shared utilities
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from tools._utils import REPO_ROOT, WIKI_DIR, all_wiki_pages
+from tools._utils import SKILL_ROOT, WIKI_DIR, all_wiki_pages
 from tools.lint import find_missing_entities
 
 ENTITIES_DIR = WIKI_DIR / "entities"
@@ -68,7 +68,7 @@ def heal_missing_entities():
         print("  (entity page format: SKILL.md Page Format)")
         print(f"  Referenced by {len(sources)} page(s):")
         for s in sources:
-            print(f"    - {s.relative_to(REPO_ROOT)}")
+            print(f"    - {s.relative_to(SKILL_ROOT)}")
 
     print(f"\n{len(missing_entities)} entity page(s) to write. Re-run lint afterwards to confirm.")
 

@@ -8,10 +8,10 @@ After re-ingesting changed sources, run with --mark-refreshed to record
 the new raw hashes so they stop showing up as stale.
 
 Usage:
-    python tools/refresh.py                        # report stale sources
-    python tools/refresh.py --force                # list all sources, not only stale ones
-    python tools/refresh.py --page sources/X       # scope to a specific page
-    python tools/refresh.py --mark-refreshed       # record current raw hashes as fresh
+    python .opencode/skills/llm-wiki/tools/refresh.py                        # report stale sources
+    python .opencode/skills/llm-wiki/tools/refresh.py --force                # list all sources, not only stale ones
+    python .opencode/skills/llm-wiki/tools/refresh.py --page sources/X       # scope to a specific page
+    python .opencode/skills/llm-wiki/tools/refresh.py --mark-refreshed       # record current raw hashes as fresh
 """
 
 import sys
@@ -22,10 +22,10 @@ from datetime import date
 
 # Bootstrap shared utilities
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from tools._utils import REPO_ROOT, WIKI_DIR, RAW_DIR, read_file, sha256
+from tools._utils import SKILL_ROOT, INDEX_CACHE_DIR, WIKI_DIR, RAW_DIR, read_file, sha256
 
 SOURCES_DIR = WIKI_DIR / "sources"
-REFRESH_CACHE = REPO_ROOT / ".refresh_cache.json"
+REFRESH_CACHE = INDEX_CACHE_DIR / ".refresh_cache.json"
 
 
 def load_refresh_cache() -> dict:
@@ -64,7 +64,7 @@ def find_stale_sources(force: bool = False) -> list[tuple[Path, Path]]:
         if not source_file:
             continue
 
-        raw_path = REPO_ROOT / source_file
+        raw_path = SKILL_ROOT / source_file
         if not raw_path.exists():
             # Try relative to raw/
             raw_path = RAW_DIR / source_file
@@ -103,7 +103,7 @@ def main():
         if not source_file:
             print(f"No source_file found in frontmatter of {wiki_page.name}")
             sys.exit(1)
-        raw_path = REPO_ROOT / source_file
+        raw_path = SKILL_ROOT / source_file
         if not raw_path.exists():
             raw_path = RAW_DIR / source_file
         if not raw_path.exists():
@@ -135,10 +135,10 @@ def main():
 
     print(f"Found {len(stale)} stale source page(s):")
     for wiki_page, raw_path in stale:
-        print(f"  • {wiki_page.name} ← {raw_path.relative_to(REPO_ROOT)}")
+        print(f"  • {wiki_page.name} ← {raw_path.relative_to(SKILL_ROOT)}")
 
     print("\n→ Re-ingest the changed sources via the Ingest Workflow (SKILL.md),")
-    print("  then run: python tools/refresh.py --mark-refreshed")
+    print("  then run: python .opencode/skills/llm-wiki/tools/refresh.py --mark-refreshed")
 
 
 if __name__ == "__main__":

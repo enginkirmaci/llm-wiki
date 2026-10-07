@@ -1,17 +1,18 @@
 """
 E Scaffold a fresh LLM Wiki instance for a different domain.
 
-Copies the generic engine (SKILL.md, tools/, AGENTS.md) into a new directory
-and writes a skeleton profile.md to fill in. The new wiki is fully standalone:
-open it in OpenCode and its bundled skill is auto-discovered.
+The new wiki mirrors this layout: everything the skill needs lives under
+.opencode/skills/llm-wiki/ (generic SKILL.md, skeleton profile.md, tools/,
+raw/, wiki/, index/), with AGENTS.md at the repository root. The new wiki is
+fully standalone: open it in OpenCode and its bundled skill is auto-discovered.
 
 Usage:
 
-    python tools/new_wiki.py <dest> --domain <name>
+    python .opencode/skills/llm-wiki/tools/new_wiki.py <dest> --domain <name>
 
 Example:
 
-    python tools/new_wiki.py C:\\Repos\\llm-wiki-finans --domain finans
+    python .opencode/skills/llm-wiki/tools/new_wiki.py C:\\Repos\\llm-wiki-finans --domain finans
 """
 
 from __future__ import annotations
@@ -26,7 +27,8 @@ from tools._utils import force_utf8_stdio
 
 force_utf8_stdio()
 
-REPO_ROOT = Path(__file__).parent.parent
+SKILL_ROOT = Path(__file__).parent.parent
+REPO_ROOT = SKILL_ROOT.parents[2]   # repository root hosting this skill
 
 PROFILE_TEMPLATE = """---
 domain: {domain}
@@ -94,33 +96,34 @@ def main(argv: list[str] | None = None) -> None:
 
     dest.mkdir(parents=True)
 
-    # Engine tools (deterministic scripts) — safe to copy wholesale.
-    shutil.copytree(REPO_ROOT / "tools", dest / "tools",
-                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-
-    # Skill: generic SKILL.md verbatim + skeleton profile.md to fill in.
+    # Everything the skill needs goes under .opencode/skills/llm-wiki/.
     skill_dir = dest / ".opencode" / "skills" / "llm-wiki"
     skill_dir.mkdir(parents=True)
-    shutil.copyfile(REPO_ROOT / ".opencode" / "skills" / "llm-wiki" / "SKILL.md",
-                    skill_dir / "SKILL.md")
+
+    # Generic SKILL.md verbatim + engine tools (safe to copy wholesale).
+    shutil.copyfile(SKILL_ROOT / "SKILL.md", skill_dir / "SKILL.md")
+    shutil.copytree(SKILL_ROOT / "tools", skill_dir / "tools",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+
+    # Skeleton profile.md to fill in.
     (skill_dir / "profile.md").write_text(
         PROFILE_TEMPLATE.format(domain=args.domain), encoding="utf-8")
+
+    # Working directories + cache home.
+    (skill_dir / "raw").mkdir()
+    (skill_dir / "raw" / ".gitkeep").touch()
+    (skill_dir / "wiki").mkdir()
+    (skill_dir / "index").mkdir()
 
     # Ambient instructions for OpenCode sessions opened at the new root.
     shutil.copyfile(REPO_ROOT / "AGENTS.md", dest / "AGENTS.md")
 
-    # Empty working directories.
-    (dest / "raw").mkdir()
-    (dest / "raw" / ".gitkeep").touch()
-    (dest / "wiki").mkdir()
-
     (dest / ".gitignore").write_text(
-        "tools/__pycache__/\n*.pyc\n", encoding="utf-8")
+        "__pycache__/\n*.pyc\nraw/\nwiki/\nindex/\n", encoding="utf-8")
 
-    stub = skill_dir / "profile.md"
     print(f"New wiki scaffolded at: {dest.resolve()}")
-    print(f"Next: fill in  {dest / '.opencode' / 'skills' / 'llm-wiki' / 'profile.md'}")
-    print("Then: drop sources into raw/ and open the folder in OpenCode.")
+    print(f"Next: fill in  {skill_dir / 'profile.md'}")
+    print(f"Then: drop sources into {skill_dir / 'raw'} and open the folder in OpenCode.")
 
 
 if __name__ == "__main__":

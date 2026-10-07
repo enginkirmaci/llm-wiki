@@ -9,9 +9,9 @@ health.py is purely deterministic — zero API calls, fast enough to run
 every session.
 
 Usage:
-    python tools/health.py              # print report to stdout
-    python tools/health.py --save       # also save to wiki/health-report.md
-    python tools/health.py --json       # machine-readable output
+    python .opencode/skills/llm-wiki/tools/health.py              # print report to stdout
+    python .opencode/skills/llm-wiki/tools/health.py --save       # also save to wiki/health-report.md
+    python .opencode/skills/llm-wiki/tools/health.py --json       # machine-readable output
 
 Checks:
   - Empty / stub files (pages with no real content beyond frontmatter)
@@ -32,7 +32,7 @@ from datetime import date
 
 # Bootstrap shared utilities
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from tools._utils import REPO_ROOT, WIKI_DIR, INDEX_FILE, LOG_FILE, read_file, all_wiki_pages
+from tools._utils import SKILL_ROOT, WIKI_DIR, INDEX_FILE, LOG_FILE, read_file, all_wiki_pages
 
 # Minimum content length (excluding frontmatter) to not be considered a stub
 STUB_THRESHOLD_CHARS = 100
@@ -59,7 +59,7 @@ def check_empty_files(pages: list[Path], threshold: int = STUB_THRESHOLD_CHARS) 
         body = strip_frontmatter(raw)
         if len(body) < threshold:
             results.append({
-                "path": str(p.relative_to(REPO_ROOT)),
+                "path": str(p.relative_to(SKILL_ROOT)),
                 "total_bytes": len(raw),
                 "body_bytes": len(body),
                 "status": "empty" if len(body) == 0 else "stub",
@@ -108,11 +108,11 @@ def check_index_sync(pages: list[Path]) -> dict:
             disk_paths.add(p.resolve())
 
     in_index_not_on_disk = [
-        str(p.relative_to(REPO_ROOT)) for p in sorted(index_paths - disk_paths)
-        if REPO_ROOT in p.parents or p == REPO_ROOT
+        str(p.relative_to(SKILL_ROOT)) for p in sorted(index_paths - disk_paths)
+        if SKILL_ROOT in p.parents or p == SKILL_ROOT
     ]
     on_disk_not_in_index = [
-        str(p.relative_to(REPO_ROOT)) for p in sorted(disk_paths - index_paths)
+        str(p.relative_to(SKILL_ROOT)) for p in sorted(disk_paths - index_paths)
     ]
 
     return {
@@ -177,7 +177,7 @@ def check_log_coverage(pages: list[Path]) -> list[dict]:
 
         if slug not in logged_titles and fm_title not in logged_titles:
             missing.append({
-                "path": str(p.relative_to(REPO_ROOT)),
+                "path": str(p.relative_to(SKILL_ROOT)),
                 "slug": p.stem,
                 "title": fm_title or p.stem,
             })
@@ -285,4 +285,4 @@ if __name__ == "__main__":
         if args.save:
             report_path = WIKI_DIR / "health-report.md"
             report_path.write_text(report, encoding="utf-8")
-            print(f"\nSaved: {report_path.relative_to(REPO_ROOT)}")
+            print(f"\nSaved: {report_path.relative_to(SKILL_ROOT)}")

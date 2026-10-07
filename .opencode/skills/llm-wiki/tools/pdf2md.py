@@ -3,7 +3,7 @@
 Convert PDF or arXiv sources to Markdown for the raw/ directory.
 
 Usage:
-    python tools/pdf2md.py <input> [--output raw/papers/output.md] [--backend auto]
+    python .opencode/skills/llm-wiki/tools/pdf2md.py <input> [--output raw/papers/output.md] [--backend auto]
 
 Inputs:
     arXiv ID      →  2401.12345
@@ -17,10 +17,10 @@ Backends:
     pymupdf4llm   →  Fast, lightweight, no GPU — good for native-text PDFs
 
 Examples:
-    python tools/pdf2md.py 2401.12345
-    python tools/pdf2md.py https://arxiv.org/abs/2401.12345
-    python tools/pdf2md.py paper.pdf --backend marker
-    python tools/pdf2md.py paper.pdf -o raw/papers/my-paper.md
+    python .opencode/skills/llm-wiki/tools/pdf2md.py 2401.12345
+    python .opencode/skills/llm-wiki/tools/pdf2md.py https://arxiv.org/abs/2401.12345
+    python .opencode/skills/llm-wiki/tools/pdf2md.py paper.pdf --backend marker
+    python .opencode/skills/llm-wiki/tools/pdf2md.py paper.pdf -o raw/papers/my-paper.md
 """
 
 import argparse
@@ -36,8 +36,8 @@ from tools._utils import force_utf8_stdio
 
 force_utf8_stdio()
 
-REPO_ROOT = Path(__file__).parent.parent
-DEFAULT_OUTPUT_DIR = REPO_ROOT / "raw" / "papers"
+SKILL_ROOT = Path(__file__).parent.parent
+DEFAULT_OUTPUT_DIR = SKILL_ROOT / "raw" / "papers"
 
 ARXIV_PATTERNS = [
     re.compile(r"^(\d{4}\.\d{4,5})(v\d+)?$"),                          # 2401.12345
@@ -86,7 +86,7 @@ def convert_arxiv(arxiv_id: str, output: Path) -> Path:
         print(f"Error: arxiv2md failed:\n{result.stderr}")
         sys.exit(1)
 
-    print(f"  ✓ Converted arXiv {arxiv_id} → {output.relative_to(REPO_ROOT)}")
+    print(f"  ✓ Converted arXiv {arxiv_id} → {output.relative_to(SKILL_ROOT)}")
     return output
 
 
@@ -121,7 +121,7 @@ def convert_marker(pdf_path: Path, output: Path) -> Path:
     import shutil
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
-    print(f"  ✓ Converted {pdf_path.name} → {output.relative_to(REPO_ROOT)}")
+    print(f"  ✓ Converted {pdf_path.name} → {output.relative_to(SKILL_ROOT)}")
     return output
 
 
@@ -140,7 +140,7 @@ def convert_pymupdf(pdf_path: Path, output: Path) -> Path:
     md_text = pymupdf4llm.to_markdown(str(pdf_path))
     output.write_text(md_text, encoding="utf-8")
 
-    print(f"  ✓ Converted {pdf_path.name} → {output.relative_to(REPO_ROOT)}")
+    print(f"  ✓ Converted {pdf_path.name} → {output.relative_to(SKILL_ROOT)}")
     return output
 
 
@@ -164,7 +164,7 @@ def resolve_output(source: str, arxiv_id: str | None, output_arg: str | None) ->
     """Determine the output path."""
     if output_arg:
         p = Path(output_arg)
-        return p if p.is_absolute() else REPO_ROOT / p
+        return p if p.is_absolute() else SKILL_ROOT / p
 
     if arxiv_id:
         slug = slugify(arxiv_id)
@@ -196,7 +196,7 @@ def main():
 
     print(f"\npdf2md — LLM Wiki Agent")
     print(f"  Input:   {args.input}")
-    print(f"  Output:  {output.relative_to(REPO_ROOT)}")
+    print(f"  Output:  {output.relative_to(SKILL_ROOT)}")
 
     # ── Auto-select backend ──
     if backend == "auto":
@@ -231,8 +231,8 @@ def main():
         BACKENDS[backend](pdf_path, output)
 
     print(f"\nDone. Now ingest with:")
-    print(f"  python tools/ingest.py {output.relative_to(REPO_ROOT)}")
-    print(f"  — or in your agent: ingest {output.relative_to(REPO_ROOT)}")
+    print(f"  python .opencode/skills/llm-wiki/tools/ingest.py {output.relative_to(SKILL_ROOT)}")
+    print(f"  — or in your agent: ingest {output.relative_to(SKILL_ROOT)}")
 
 
 if __name__ == "__main__":
